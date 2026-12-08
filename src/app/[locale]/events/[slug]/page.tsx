@@ -1,6 +1,6 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
-import { Calendar, MapPin, ArrowLeft, Clock } from 'lucide-react';
+import { Calendar, MapPin, ArrowLeft, Clock, PenLine } from 'lucide-react';
 import { notFound, permanentRedirect } from 'next/navigation';
 import LexicalRenderer from '@/components/LexicalRenderer';
 
@@ -19,6 +19,8 @@ interface EventType {
     location?: string;
     image?: string;
     published: boolean;
+    authorRole?: string;
+    authorName?: string;
     createdAt: string;
     updatedAt: string;
 }
@@ -181,6 +183,12 @@ export default async function EventDetailPage({ params }: { params: Promise<{ lo
                             <div className="inline-flex items-center gap-2 bg-white border border-gray-200 rounded-full px-4 py-2 text-sm text-gray-700">
                                 <MapPin size={16} className="text-green-700" />
                                 {event.location}
+                            </div>
+                        )}
+                        {event.authorRole === 'writer' && event.authorName && (
+                            <div className="inline-flex items-center gap-2 bg-white border border-gray-200 rounded-full px-4 py-2 text-sm text-gray-700">
+                                <PenLine size={16} className="text-green-700" />
+                                {t('Written by', 'লেখক')}: {event.authorName}
                             </div>
                         )}
                         <div className="inline-flex items-center gap-2 bg-white border border-gray-200 rounded-full px-4 py-2 text-sm text-gray-500">

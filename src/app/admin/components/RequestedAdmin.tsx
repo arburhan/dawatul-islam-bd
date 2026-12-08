@@ -1,10 +1,12 @@
 "use client";
 import React, { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { useConfirm } from "./ui/useConfirm";
 
 type ReqAdmin = { name: string; email: string; role?: string; invitedBy?: string };
 
 const RequestedAdmin: React.FC = () => {
+    const { confirm, dialog } = useConfirm();
     const [requested, setRequested] = useState<ReqAdmin[]>([]);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState<string | null>(null);
@@ -28,10 +30,10 @@ const RequestedAdmin: React.FC = () => {
     }, [load]);
 
     const act = async (r: ReqAdmin, action: "approve" | "reject") => {
-        const question = action === "approve"
-            ? `Approve ${r.email} as admin? They will get full admin access.`
-            : `Reject the request from ${r.email}?`;
-        if (!confirm(question)) return;
+        const ok = await confirm(action === "approve"
+            ? { title: "Approve admin?", message: <><strong>{r.email}</strong> will get full admin access and an email.</>, confirmLabel: "Approve" }
+            : { title: "Reject request?", message: <>The request from <strong>{r.email}</strong> will be deleted.</>, confirmLabel: "Reject", tone: "danger" });
+        if (!ok) return;
 
         setBusy(r.email);
         try {
@@ -54,6 +56,7 @@ const RequestedAdmin: React.FC = () => {
     return (
         <div>
             <h3 className="text-xl font-semibold mb-4">Requested Admins</h3>
+            {dialog}
             <div className="space-y-3">
                 {loading && <p className="text-gray-500">Loading...</p>}
                 {!loading && requested.length === 0 && <p className="text-gray-500">No pending requests</p>}

@@ -22,6 +22,7 @@ import {
     Link as LinkIcon, Image, Video, Music, Table, Type, Palette,
     AlignLeft, AlignCenter, AlignRight, AlignJustify
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import MediaModal from '../modals/MediaModal';
 import TableModal from '../modals/TableModal';
 
@@ -153,12 +154,12 @@ export default function ToolbarPlugin() {
             if (!file) return;
 
             if (!file.type.startsWith('image/')) {
-                alert('শুধুমাত্র ছবি ফাইল নির্বাচন করুন');
+                toast.error('শুধুমাত্র ছবি ফাইল নির্বাচন করুন');
                 return;
             }
 
             if (file.size > 2 * 1024 * 1024) {
-                alert('ছবির সাইজ সর্বোচ্চ 2MB হতে হবে');
+                toast.error('ছবির সাইজ সর্বোচ্চ 2MB হতে হবে');
                 return;
             }
 

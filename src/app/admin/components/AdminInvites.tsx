@@ -1,6 +1,7 @@
 "use client";
 import React, { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { useConfirm } from "./ui/useConfirm";
 
 type Invite = {
     id: string;
@@ -24,6 +25,7 @@ const fmt = (d: string | null) => (d ? new Date(d).toLocaleString() : "");
 
 const AdminInvites: React.FC = () => {
     const [invites, setInvites] = useState<Invite[]>([]);
+    const { confirm, dialog } = useConfirm();
     const [loading, setLoading] = useState(true);
     const [note, setNote] = useState("");
     const [creating, setCreating] = useState(false);
@@ -76,7 +78,13 @@ const AdminInvites: React.FC = () => {
     };
 
     const revoke = async (id: string) => {
-        if (!confirm("Revoke this link? Nobody will be able to use it.")) return;
+        const ok = await confirm({
+            title: "Revoke invite link?",
+            message: "Nobody will be able to register with this link any more.",
+            confirmLabel: "Revoke",
+            tone: "danger",
+        });
+        if (!ok) return;
         const res = await fetch(`/api/admin/invites?id=${id}`, { method: "DELETE" });
         if (res.ok) toast.success("Link revoked");
         else toast.error("Could not revoke (already used or revoked?)");
@@ -85,6 +93,7 @@ const AdminInvites: React.FC = () => {
 
     return (
         <div className="space-y-6">
+            {dialog}
             <div>
                 <h3 className="text-xl font-semibold mb-1">Invite Links</h3>
                 <p className="text-sm text-gray-500">

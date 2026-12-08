@@ -40,3 +40,27 @@ export async function requireAdmin(): Promise<
     }
     return { email };
 }
+
+/**
+ * Use at the top of a writer-only route (volunteers an admin allowed to write):
+ *   const guard = await requireWriter(); if (guard.error) return guard.error;
+ * Role is read from the DB, so a revoked writer is refused on the next request.
+ * `email` is lowercase (posts store it in `createdBy`).
+ */
+export async function requireWriter(): Promise<
+    { email: string; name: string; error?: undefined } | { email?: undefined; name?: undefined; error: NextResponse }
+> {
+    const session = await getServerSession(authOptions);
+    const email = session?.user?.email?.toLowerCase();
+    if (!email) {
+        return { error: NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 }) };
+    }
+    const conn = await connectMongoose();
+    const writer = conn ? await Admin.findOne({
+        email: { $regex: new RegExp(`^${email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+    }).lean() as { role?: string; name?: string } | null : null;
+    if (writer?.role !== 'writer') {
+        return { error: NextResponse.json({ success: false, message: 'Forbidden' }, { status: 403 }) };
+    }
+    return { email, name: writer.name || '' };
+}

@@ -137,6 +137,11 @@ export const authOptions: NextAuthOptions = {
                     return true;
                 }
 
+                // ✍️ Volunteer with blog-writing permission (admin can revoke it)
+                if (adminRecord?.role === 'writer') {
+                    return true;
+                }
+
                 // ⏳ Pending admin - allow but mark as pending
                 if (adminRecord?.role === 'requested') {
                     console.log('⏳ Admin pending - allowing login:', user.email);

@@ -3,6 +3,7 @@ import { getAdminEmail, requireAdmin } from '@/lib/admin-guard';
 import connectDB from '@/lib/mongoose';
 import { Event } from '@/lib/models';
 import { makeUniqueEventSlug } from '@/lib/event-slug';
+import { sendWriterMail } from '@/lib/writer-mail';
 
 // GET /api/events/[id] - Fetch single event by ID or slug
 export async function GET(
@@ -39,6 +40,14 @@ export async function GET(
             );
         }
 
+        if (!isAdmin) {
+            // Visitors never get author emails or review notes
+            const e = event as Record<string, unknown>;
+            delete e.createdBy;
+            delete e.reviewNote;
+            delete e.reviewedBy;
+        }
+
         return NextResponse.json({
             success: true,
             event
@@ -65,7 +74,10 @@ export async function PUT(
 
         const { id } = await params;
         const body = await req.json();
-        const { title, slug, content, excerpt, eventDate, location, image, published } = body;
+        const { title, slug, content, excerpt, eventDate, location, image } = body;
+        // reject: send a writer's post back with a note (stays unpublished)
+        const reject = body.reject === true;
+        const published = reject ? false : Boolean(body.published);
 
         // Validate required fields (slug is optional: generated from title)
         if (!title || !content) {
@@ -75,7 +87,8 @@ export async function PUT(
             );
         }
 
-        const current = await Event.findById(id).select('slug').lean() as { slug?: string } | null;
+        const current = await Event.findById(id).select('slug authorRole reviewStatus createdBy title').lean() as
+            { slug?: string; authorRole?: string; reviewStatus?: string; createdBy?: string; title?: string } | null;
         if (!current) {
             return NextResponse.json(
                 { success: false, error: 'Event not found' },
@@ -100,6 +113,25 @@ export async function PUT(
                 updatedAt: new Date()
             },
         };
+        // Review state of a volunteer writer's post
+        const isWriterPost = current.authorRole === 'writer';
+        let notify: 'approved' | 'rejected' | null = null;
+        if (isWriterPost) {
+            const $set = update.$set as Record<string, unknown>;
+            if (published) {
+                $set.reviewStatus = 'approved';
+                $set.reviewedBy = guard.email;
+                if (current.reviewStatus !== 'approved') notify = 'approved';
+            } else if (reject) {
+                $set.reviewStatus = 'rejected';
+                $set.reviewNote = typeof body.reviewNote === 'string' ? body.reviewNote.slice(0, 2000) : '';
+                $set.reviewedBy = guard.email;
+                notify = 'rejected';
+            } else if (current.reviewStatus === 'approved') {
+                // Admin unpublished it: back in the review queue
+                $set.reviewStatus = 'pending';
+            }
+        }
         if (current.slug && current.slug !== finalSlug) {
             update.$addToSet = { oldSlugs: current.slug };
         }
@@ -114,6 +146,20 @@ export async function PUT(
             return NextResponse.json(
                 { success: false, error: 'Event not found' },
                 { status: 404 }
+            );
+        }
+
+        if (notify && current.createdBy) {
+            await sendWriterMail(
+                current.createdBy,
+                notify === 'approved' ? 'আপনার লেখা প্রকাশিত হয়েছে' : 'আপনার লেখা সংশোধনের জন্য ফেরত এসেছে',
+                notify === 'approved'
+                    ? [`"${title}" লেখাটি রিভিউ শেষে ওয়েবসাইটে প্রকাশ করা হয়েছে। জাযাকাল্লাহু খাইরান।`]
+                    : [
+                        `"${title}" লেখাটি অ্যাডমিন সংশোধনের জন্য ফেরত পাঠিয়েছেন।`,
+                        ...(typeof body.reviewNote === 'string' && body.reviewNote.trim() ? [`মন্তব্য: ${body.reviewNote.trim()}`] : []),
+                        'লগইন করে লেখাটি ঠিক করে আবার জমা দিন।',
+                    ]
             );
         }
 

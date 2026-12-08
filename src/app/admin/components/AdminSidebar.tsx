@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { UserPlus, ShieldCheck, Link2, CalendarDays, HandHeart, Repeat, CalendarRange } from "lucide-react";
+import { UserPlus, ShieldCheck, Link2, CalendarDays, HandHeart, Repeat, CalendarRange, PenLine } from "lucide-react";
 
 const GROUPS = [
     {
@@ -13,14 +13,17 @@ const GROUPS = [
     },
     {
         title: "Content",
-        items: [{ key: "events", label: "Events", icon: CalendarDays }],
+        items: [
+            { key: "events", label: "Events", icon: CalendarDays },
+            { key: "writers", label: "Writers", icon: PenLine },
+        ],
     },
     {
         title: "People",
         items: [
             { key: "volunteers", label: "Volunteers", icon: HandHeart },
             { key: "monthly", label: "Monthly Donator", icon: Repeat },
-            { key: "yearly", label: "Yearly Donator", icon: CalendarRange },
+            { key: "yearly", label: "Yearly Donator", icon: CalendarRange, PenLine },
         ],
     },
 ];

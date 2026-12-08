@@ -21,7 +21,9 @@ export default function AdminHeader() {
                     </span>
                     <span className="min-w-0">
                         <span className="block font-bold text-gray-900 leading-tight truncate">Dawatul Islam</span>
-                        <span className="block text-xs text-gray-500 leading-tight">Admin Panel</span>
+                        <span className="block text-xs text-gray-500 leading-tight">
+                            {(user as { role?: string } | undefined)?.role === "writer" ? "লেখক প্যানেল" : "Admin Panel"}
+                        </span>
                     </span>
                 </Link>
 

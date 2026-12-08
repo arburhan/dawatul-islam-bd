@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import toast from "react-hot-toast";
+import { useConfirm } from "./ui/useConfirm";
 
 type Admin = { name: string; email: string; role?: string; invitedBy?: string };
 
@@ -11,6 +12,7 @@ const OtherAdmin: React.FC = () => {
     const [admins, setAdmins] = useState<Admin[]>([]);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState<string | null>(null);
+    const { confirm, dialog } = useConfirm();
 
     const load = useCallback(async () => {
         try {
@@ -31,7 +33,13 @@ const OtherAdmin: React.FC = () => {
     }, [load]);
 
     const remove = async (a: Admin) => {
-        if (!confirm(`Remove admin access for ${a.email}? They will be signed out of the admin panel.`)) return;
+        const ok = await confirm({
+            title: "Remove admin?",
+            message: <><strong>{a.email}</strong> will lose admin access and be signed out of the admin panel.</>,
+            confirmLabel: "Remove",
+            tone: "danger",
+        });
+        if (!ok) return;
         setBusy(a.email);
         try {
             const res = await fetch("/api/admin/remove-admin", {
@@ -52,6 +60,7 @@ const OtherAdmin: React.FC = () => {
 
     return (
         <div>
+            {dialog}
             <h3 className="text-xl font-semibold mb-4">Admins</h3>
             <div className="space-y-3">
                 {loading && <p className="text-gray-500">Loading...</p>}

@@ -113,15 +113,50 @@ export async function appendDonationToSheet(data: DonatorFormData) {
 export async function listVolunteers() {
     const conn = await connectMongoose();
     if (!conn) return [];
-    // sort so that not-contacted (false) come first, then most recent
-    const rows = await Volunteer.find().sort({ contacted: 1, _id: -1 }).lean();
-    // attach latest note for each volunteer
-    const list = await Promise.all(rows.map(async (r) => {
-        const note = await Note.findOne({ kind: 'volunteer', refId: String(r._id) }).sort({ createdAt: -1 }).lean();
-        const noteText = (note as { note?: string } | null)?.note ?? null;
-        return { id: String(r._id), name: r.name || '', email: r.email || '', phone: r.phone || '', skills: r.skills || '', location: r.location || '', contacted: !!r.contacted, note: noteText };
-    }));
-    return list;
+    // not-contacted first, then most recent
+    const rows = await Volunteer.find().sort({ contacted: 1, _id: -1 }).lean() as unknown as VolunteerDoc[];
+    // latest note + note count per volunteer in one query
+    const notes = await Note.aggregate([
+        { $match: { kind: 'volunteer' } },
+        { $sort: { createdAt: -1 } },
+        { $group: { _id: '$refId', note: { $first: '$note' }, count: { $sum: 1 } } },
+    ]) as { _id: string; note: string; count: number }[];
+    const noteBy = new Map(notes.map(n => [n._id, n]));
+    return rows.map(r => {
+        const id = String(r._id);
+        return {
+            ...volunteerFields(r),
+            note: noteBy.get(id)?.note ?? null,
+            noteCount: noteBy.get(id)?.count ?? 0,
+        };
+    });
+}
+
+type VolunteerDoc = {
+    _id: { toString(): string; getTimestamp?: () => Date };
+    name?: string; email?: string; phone?: string; contacted?: boolean; age?: number;
+    location?: string; profession?: string; skills?: string; availability?: string;
+    experience?: string; references?: string; message?: string; submittedAt?: Date;
+};
+
+/** Volunteer as the admin panel sees it (old rows without submittedAt use the _id time). */
+export function volunteerFields(r: VolunteerDoc) {
+    return {
+        id: String(r._id),
+        name: r.name || '',
+        email: r.email || '',
+        phone: r.phone || '',
+        contacted: !!r.contacted,
+        age: r.age ?? null,
+        location: r.location || '',
+        profession: r.profession || '',
+        skills: r.skills || '',
+        availability: r.availability || '',
+        experience: r.experience || '',
+        references: r.references || '',
+        message: r.message || '',
+        submittedAt: r.submittedAt || r._id.getTimestamp?.() || null,
+    };
 }
 
 export async function listDonators(period: 'monthly' | 'yearly') {

@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { Calendar, MapPin, Edit2, Trash2, Plus, Eye, EyeOff } from 'lucide-react';
+import { Calendar, MapPin, Edit2, Trash2, Plus, Eye, EyeOff, PenLine } from 'lucide-react';
 import { isAsciiSlug } from '@/lib/slug';
 import toast from 'react-hot-toast';
 import EventForm from './EventForm';
 import Pagination from '@/components/Pagination';
+import { useConfirm } from './ui/useConfirm';
 
 interface Event {
     _id: string;
@@ -15,6 +16,11 @@ interface Event {
     location?: string;
     published: boolean;
     createdAt: string;
+    createdBy?: string;
+    authorRole?: string;
+    authorName?: string;
+    reviewStatus?: string;
+    submittedAt?: string;
 }
 
 export default function EventsManager() {
@@ -25,13 +31,27 @@ export default function EventsManager() {
     const [filter, setFilter] = useState<'all' | 'published' | 'draft'>('all');
     const [currentPage, setCurrentPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
+    // Volunteer posts waiting for review (shown above the table)
+    const [pending, setPending] = useState<Event[]>([]);
+    const { confirm, dialog } = useConfirm();
 
     useEffect(() => {
         fetchEvents();
     }, []);
 
+    const fetchPending = async () => {
+        try {
+            const res = await fetch('/api/events?published=false&review=pending&limit=50');
+            const data = await res.json();
+            if (data.success) setPending(data.events);
+        } catch (error) {
+            console.error('Error fetching pending posts:', error);
+        }
+    };
+
     const fetchEvents = async (page = 1) => {
         setLoading(true);
+        fetchPending();
         try {
             const res = await fetch(`/api/events?published=false&page=${page}&limit=10`);
             const data = await res.json();
@@ -52,10 +72,15 @@ export default function EventsManager() {
         fetchEvents(newPage);
     };
 
-    const handleDelete = async (id: string) => {
-        if (!confirm('আপনি কি নিশ্চিত এই ইভেন্ট মুছে ফেলতে চান?')) {
-            return;
-        }
+    const handleDelete = async (id: string, title?: string) => {
+        const ok = await confirm({
+            title: 'ইভেন্ট মুছে ফেলবেন?',
+            message: <><strong>{title || 'এই ইভেন্ট'}</strong> স্থায়ীভাবে মুছে যাবে। এটা আর ফেরত আনা যাবে না।</>,
+            confirmLabel: 'মুছে ফেলুন',
+            cancelLabel: 'বাতিল',
+            tone: 'danger',
+        });
+        if (!ok) return;
 
         try {
             const res = await fetch(`/api/events/${id}`, {
@@ -106,6 +131,7 @@ export default function EventsManager() {
 
     return (
         <div>
+            {dialog}
             <div className="flex items-center justify-between mb-6">
                 <div>
                     <h2 className="text-2xl font-bold text-gray-800">ইভেন্ট ম্যানেজমেন্ট</h2>
@@ -119,6 +145,44 @@ export default function EventsManager() {
                     নতুন ইভেন্ট
                 </button>
             </div>
+
+            {/* Volunteer posts waiting for review */}
+            {pending.length > 0 && (
+                <div className="mb-6 rounded-xl border border-purple-200 bg-purple-50 p-4">
+                    <h3 className="font-semibold text-purple-900 mb-3 flex items-center gap-2">
+                        <PenLine size={18} />
+                        রিভিউর অপেক্ষায় ({pending.length})
+                    </h3>
+                    <div className="space-y-2">
+                        {pending.map(p => (
+                            <div key={p._id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg bg-white px-4 py-3 border border-purple-100">
+                                <div className="min-w-0">
+                                    <div className="font-medium text-gray-900 truncate">{p.title}</div>
+                                    <div className="text-xs text-gray-500">
+                                        {p.authorName || p.createdBy}
+                                        {p.submittedAt && <> · {new Date(p.submittedAt).toLocaleDateString('bn-BD')}</>}
+                                    </div>
+                                </div>
+                                <div className="flex gap-2 shrink-0">
+                                    <button
+                                        onClick={() => handleEdit(p)}
+                                        className="px-3 py-1.5 text-sm bg-purple-600 hover:bg-purple-700 text-white rounded-lg"
+                                    >
+                                        রিভিউ করুন
+                                    </button>
+                                    <button
+                                        onClick={() => handleDelete(p._id, p.title)}
+                                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
+                                        title="মুছে ফেলুন"
+                                    >
+                                        <Trash2 size={16} />
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
 
             {/* Filter */}
             <div className="flex gap-2 mb-4">
@@ -189,6 +253,9 @@ export default function EventsManager() {
                                 <tr key={event._id} className="hover:bg-gray-50">
                                     <td className="px-6 py-4">
                                         <div className="font-medium text-gray-900">{event.title}</div>
+                                        {event.authorRole === 'writer' && (
+                                            <div className="text-xs text-purple-700">✍️ {event.authorName || event.createdBy}</div>
+                                        )}
                                         <div className="text-sm text-gray-500 font-mono break-all">/{event.slug}</div>
                                         {!isAsciiSlug(event.slug) && (
                                             <div className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
@@ -222,6 +289,15 @@ export default function EventsManager() {
                                                 <Eye size={12} />
                                                 প্রকাশিত
                                             </span>
+                                        ) : event.reviewStatus === 'pending' ? (
+                                            <span className="inline-flex items-center gap-1 px-2 py-1 bg-purple-100 text-purple-800 text-xs font-medium rounded-full">
+                                                <PenLine size={12} />
+                                                রিভিউ বাকি
+                                            </span>
+                                        ) : event.reviewStatus === 'rejected' ? (
+                                            <span className="inline-flex items-center gap-1 px-2 py-1 bg-red-100 text-red-800 text-xs font-medium rounded-full">
+                                                ফেরত পাঠানো
+                                            </span>
                                         ) : (
                                             <span className="inline-flex items-center gap-1 px-2 py-1 bg-amber-100 text-amber-800 text-xs font-medium rounded-full">
                                                 <EyeOff size={12} />
@@ -239,7 +315,7 @@ export default function EventsManager() {
                                                 <Edit2 size={16} />
                                             </button>
                                             <button
-                                                onClick={() => handleDelete(event._id)}
+                                                onClick={() => handleDelete(event._id, event.title)}
                                                 className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
                                                 title="মুছে ফেলুন"
                                             >

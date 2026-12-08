@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState } from 'react';
-import { X, Save, Eye, Upload, Image as ImageIcon } from 'lucide-react';
+import { X, Save, Eye, Upload, Send, Undo2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import dynamic from 'next/dynamic';
 import { slugify, isAsciiSlug } from '@/lib/slug';
+import { useConfirm } from './ui/useConfirm';
 
 // Dynamically import Lexical editor to avoid SSR issues
 const LexicalEditor = dynamic(() => import('@/components/LexicalEditor'), { ssr: false });
@@ -27,9 +28,20 @@ function hasBody(raw?: string): boolean {
 interface EventFormProps {
     event?: any;
     onClose: () => void;
+    /** 'writer': a volunteer's own post, saved via /api/writer/posts and sent for review */
+    mode?: 'admin' | 'writer';
 }
 
-export default function EventForm({ event, onClose }: EventFormProps) {
+const REVIEW_LABEL: Record<string, string> = {
+    draft: 'ড্রাফট',
+    pending: 'রিভিউর অপেক্ষায়',
+    approved: 'প্রকাশিত',
+    rejected: 'ফেরত পাঠানো হয়েছে',
+};
+
+export default function EventForm({ event, onClose, mode = 'admin' }: EventFormProps) {
+    const isWriter = mode === 'writer';
+    const isWriterPost = !isWriter && event?.authorRole === 'writer';
     const [title, setTitle] = useState(event?.title || '');
     const [slug, setSlug] = useState(event?.slug || '');
     const [excerpt, setExcerpt] = useState(event?.excerpt || '');
@@ -39,9 +51,9 @@ export default function EventForm({ event, onClose }: EventFormProps) {
     const [location, setLocation] = useState(event?.location || '');
     const [image, setImage] = useState(event?.image || '');
     const [content, setContent] = useState(event?.content || '');
-    const [published, setPublished] = useState(event?.published || false);
     const [saving, setSaving] = useState(false);
     const [imageLoading, setImageLoading] = useState(false);
+    const { confirm, ask, dialog } = useConfirm();
 
     // New events: slug follows the title until the admin edits it by hand
     const [slugTouched, setSlugTouched] = useState(Boolean(event?.slug));
@@ -98,10 +110,18 @@ export default function EventForm({ event, onClose }: EventFormProps) {
         reader.readAsDataURL(file);
     };
 
-    const handleSave = async (shouldPublish: boolean) => {
+    // draft: save unpublished · publish: admin publishes / writer submits for review
+    // reject: admin sends a writer's post back with a note
+    const handleSave = async (action: 'draft' | 'publish' | 'reject') => {
         // Safety net: never silently replace an existing body with an empty one
         if (event && hasBody(event.content) && !hasBody(content)) {
-            const ok = confirm('সতর্কতা: বিস্তারিত বিবরণ ফাঁকা হয়ে গেছে। সেভ করলে আগের লেখা মুছে যাবে। তবুও সেভ করবেন?');
+            const ok = await confirm({
+                title: 'বিবরণ ফাঁকা হয়ে গেছে',
+                message: 'সেভ করলে আগের লেখা মুছে যাবে। তবুও সেভ করবেন?',
+                confirmLabel: 'তবুও সেভ করুন',
+                cancelLabel: 'বাতিল',
+                tone: 'danger',
+            });
             if (!ok) return;
         }
 
@@ -110,21 +130,46 @@ export default function EventForm({ event, onClose }: EventFormProps) {
             return;
         }
 
+        let reviewNote = '';
+        if (action === 'reject') {
+            const note = await ask({
+                title: 'লেখককে ফেরত পাঠান',
+                message: 'লেখা প্রকাশ হবে না। আপনার মন্তব্য লেখকের কাছে ইমেইলে যাবে, তিনি ঠিক করে আবার জমা দেবেন।',
+                label: 'কী সংশোধন করতে হবে',
+                placeholder: 'যেমন: শিরোনাম ছোট করুন, সূত্র যোগ করুন…',
+                initial: event?.reviewNote || '',
+                required: true,
+                confirmLabel: 'ফেরত পাঠান',
+                cancelLabel: 'বাতিল',
+                tone: 'danger',
+            });
+            if (note === null) return;
+            reviewNote = note;
+        }
+
         setSaving(true);
 
         try {
-            const payload = {
+            const common = {
                 title,
-                slug: slugify(slug) || slugify(title),
                 content,
                 excerpt,
                 eventDate: eventDate || null,
                 location,
                 image,
-                published: shouldPublish
             };
+            const payload = isWriter
+                ? { ...common, submit: action === 'publish' }
+                : {
+                    ...common,
+                    slug: slugify(slug) || slugify(title),
+                    published: action === 'publish',
+                    reject: action === 'reject',
+                    reviewNote,
+                };
 
-            const url = event ? `/api/events/${event._id}` : '/api/events';
+            const base = isWriter ? '/api/writer/posts' : '/api/events';
+            const url = event ? `${base}/${event._id}` : base;
             const method = event ? 'PUT' : 'POST';
 
             const res = await fetch(url, {
@@ -136,7 +181,11 @@ export default function EventForm({ event, onClose }: EventFormProps) {
             const data = await res.json();
 
             if (data.success) {
-                toast.success(event ? 'ইভেন্ট আপডেট হয়েছে' : 'ইভেন্ট তৈরি হয়েছে');
+                toast.success(
+                    action === 'reject' ? 'লেখককে ফেরত পাঠানো হয়েছে'
+                        : isWriter && action === 'publish' ? 'রিভিউর জন্য জমা হয়েছে'
+                            : event ? 'সেভ হয়েছে' : 'তৈরি হয়েছে'
+                );
                 onClose();
             } else {
                 toast.error(data.error || 'সমস্যা হয়েছে');
@@ -151,13 +200,16 @@ export default function EventForm({ event, onClose }: EventFormProps) {
 
     return (
         <div className="bg-white rounded-lg">
+            {dialog}
             <div className="flex items-center justify-between mb-6 pb-4 border-b">
                 <div>
-                    <h2 className="text-2xl font-bold text-gray-800">
-                        {event ? 'ইভেন্ট সম্পাদনা' : 'নতুন ইভেন্ট তৈরি'}
+                    <h2 className="text-2xl font-bold text-gray-800 leading-tight">
+                        {isWriter
+                            ? (event ? 'লেখা সম্পাদনা' : 'নতুন লেখা')
+                            : (event ? 'ইভেন্ট সম্পাদনা' : 'নতুন ইভেন্ট তৈরি')}
                     </h2>
                     <p className="text-gray-600 text-sm mt-1">
-                        ইভেন্টের তথ্য পূরণ করুন
+                        {isWriter ? 'জমা দেওয়ার পর অ্যাডমিন রিভিউ করে প্রকাশ করবেন' : 'ইভেন্টের তথ্য পূরণ করুন'}
                     </p>
                 </div>
                 <button
@@ -167,6 +219,22 @@ export default function EventForm({ event, onClose }: EventFormProps) {
                     <X size={24} />
                 </button>
             </div>
+
+            {isWriterPost && (
+                <div className="mb-6 rounded-lg border border-purple-200 bg-purple-50 px-4 py-3 text-sm text-purple-900">
+                    ✍️ ভলান্টিয়ারের লেখা — <strong>{event.authorName || event.createdBy}</strong>
+                    <span className="text-purple-700"> ({event.createdBy})</span>
+                    {event.reviewStatus && <> · অবস্থা: <strong>{REVIEW_LABEL[event.reviewStatus] || event.reviewStatus}</strong></>}
+                    <div className="text-xs text-purple-700 mt-1">
+                        প্রয়োজনে সম্পাদনা করে &quot;প্রকাশ করুন&quot; চাপুন, অথবা নোটসহ লেখককে ফেরত পাঠান।
+                    </div>
+                </div>
+            )}
+            {isWriter && event?.reviewStatus === 'rejected' && event?.reviewNote && (
+                <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                    <strong>অ্যাডমিনের মন্তব্য:</strong> {event.reviewNote}
+                </div>
+            )}
 
             <div className="space-y-6">
                 {/* Title */}
@@ -183,8 +251,8 @@ export default function EventForm({ event, onClose }: EventFormProps) {
                     />
                 </div>
 
-                {/* Slug */}
-                <div>
+                {/* Slug (writers: generated from the title; admin can change it) */}
+                {!isWriter && <div>
                     <div className="flex items-center justify-between mb-2">
                         <label className="block text-sm font-medium text-gray-700">
                             স্লাগ (URL, ইংরেজিতে)
@@ -216,7 +284,7 @@ export default function EventForm({ event, onClose }: EventFormProps) {
                         URL: /bn/events/{slugify(slug) || slugify(title) || 'event-slug'}
                         <span className="ml-1 text-gray-400">(একই স্লাগ থাকলে শেষে -2, -3 যোগ হবে)</span>
                     </p>
-                </div>
+                </div>}
 
                 {/* Date and Location */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -317,9 +385,19 @@ export default function EventForm({ event, onClose }: EventFormProps) {
                     >
                         বাতিল
                     </button>
-                    <div className="flex gap-3">
+                    <div className="flex flex-wrap justify-end gap-3">
+                        {isWriterPost && (
+                            <button
+                                onClick={() => handleSave('reject')}
+                                disabled={saving}
+                                className="flex items-center gap-2 px-6 py-2 border border-red-300 text-red-700 hover:bg-red-50 rounded-lg font-medium transition disabled:opacity-50"
+                            >
+                                <Undo2 size={18} />
+                                ফেরত পাঠান
+                            </button>
+                        )}
                         <button
-                            onClick={() => handleSave(false)}
+                            onClick={() => handleSave('draft')}
                             disabled={saving}
                             className="flex items-center gap-2 px-6 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-lg font-medium transition disabled:opacity-50"
                         >
@@ -327,12 +405,14 @@ export default function EventForm({ event, onClose }: EventFormProps) {
                             {saving ? 'সেভ হচ্ছে...' : 'ড্রাফট সেভ'}
                         </button>
                         <button
-                            onClick={() => handleSave(true)}
+                            onClick={() => handleSave('publish')}
                             disabled={saving}
                             className="flex items-center gap-2 px-6 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition disabled:opacity-50"
                         >
-                            <Eye size={18} />
-                            {saving ? 'প্রকাশ হচ্ছে...' : 'প্রকাশ করুন'}
+                            {isWriter ? <Send size={18} /> : <Eye size={18} />}
+                            {isWriter
+                                ? (saving ? 'জমা হচ্ছে...' : 'রিভিউর জন্য জমা দিন')
+                                : (saving ? 'প্রকাশ হচ্ছে...' : 'প্রকাশ করুন')}
                         </button>
                     </div>
                 </div>

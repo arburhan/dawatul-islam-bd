@@ -92,7 +92,7 @@ export default function LoginForm() {
                 )}
 
                 <h2 className="text-2xl font-bold text-center text-blue-700 mb-2">Admin Login</h2>
-                <p className="text-center text-gray-600 mb-6 text-sm">শুধুমাত্র অনুমোদিত admin এর জন্য</p>
+                <p className="text-center text-gray-600 mb-6 text-sm">অনুমোদিত admin ও লেখকদের (ভলান্টিয়ার) জন্য</p>
                 
                 {error && (
                     <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4 text-sm">

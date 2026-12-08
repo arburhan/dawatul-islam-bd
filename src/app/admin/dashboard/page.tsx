@@ -11,6 +11,7 @@ import AdminInvites from "../components/AdminInvites";
 import VolunteersTable from "../components/VolunteersTable";
 import DonatorsTable from "../components/DonatorsTable";
 import EventsManager from "../components/EventsManager";
+import WritersManager from "../components/WritersManager";
 
 export default function DashboardPage() {
     const router = useRouter();
@@ -31,6 +32,12 @@ export default function DashboardPage() {
 
             if (userRole === 'requested') {
                 router.push('/admin/pending');
+                return;
+            }
+
+            // ✍️ লেখক (ভলান্টিয়ার) নিজের লেখার পেজে যাবে
+            if (userRole === 'writer') {
+                router.push('/admin/writer');
                 return;
             }
 
@@ -84,6 +91,7 @@ export default function DashboardPage() {
                     {section === "other" && <OtherAdmin />}
                     {section === "invites" && <AdminInvites />}
                     {section === "events" && <EventsManager />}
+                    {section === "writers" && <WritersManager />}
                     {section === "volunteers" && <VolunteersTable />}
                     {section === "monthly" && <DonatorsTable period="monthly" />}
                     {section === "yearly" && <DonatorsTable period="yearly" />}

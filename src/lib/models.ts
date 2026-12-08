@@ -8,7 +8,10 @@ export const AdminSchema = new Schema({
     role: { type: String, default: 'requested' },
     access: [String],
     requestedAt: { type: Date, default: Date.now },
-    invitedBy: String // email of the admin whose invite link was used
+    invitedBy: String, // email of the admin whose invite link was used
+    // role 'writer' (volunteer allowed to write blog posts for review)
+    grantedBy: String, // admin email that gave writing permission
+    volunteerId: String // Volunteer _id the permission was given from (optional)
 });
 
 // One-time admin invite links. Only a SHA-256 hash of the token is stored.
@@ -77,7 +80,14 @@ export const EventSchema = new Schema({
     location: String,
     image: String, // Main event image URL
     published: { type: Boolean, default: false },
-    createdBy: String, // Admin email
+    createdBy: String, // Admin or writer email (lowercase for writers)
+    // Volunteer-written posts: never published directly, an admin reviews them
+    authorRole: { type: String, default: 'admin' }, // 'admin' | 'writer'
+    authorName: String,
+    reviewStatus: String, // writers only: 'draft' | 'pending' | 'approved' | 'rejected'
+    reviewNote: String, // admin's note when sending a post back
+    reviewedBy: String,
+    submittedAt: Date,
     createdAt: { type: Date, default: Date.now },
     updatedAt: { type: Date, default: Date.now }
 });

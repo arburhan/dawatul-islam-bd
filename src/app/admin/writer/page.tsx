@@ -1,0 +1,203 @@
+"use client";
+import React, { useCallback, useEffect, useState } from "react";
+import { useSession, signOut } from "next-auth/react";
+import { useRouter } from "next/navigation";
+import toast, { Toaster } from "react-hot-toast";
+import { Plus, Edit2, Trash2, Eye } from "lucide-react";
+import EventForm from "../components/EventForm";
+import { useConfirm } from "../components/ui/useConfirm";
+
+type Post = {
+    _id: string;
+    title: string;
+    slug: string;
+    published: boolean;
+    reviewStatus?: string;
+    reviewNote?: string;
+    updatedAt?: string;
+};
+
+const STATUS: Record<string, { label: string; cls: string }> = {
+    draft: { label: "ড্রাফট", cls: "bg-gray-100 text-gray-700" },
+    pending: { label: "রিভিউর অপেক্ষায়", cls: "bg-purple-100 text-purple-800" },
+    approved: { label: "প্রকাশিত", cls: "bg-green-100 text-green-800" },
+    rejected: { label: "সংশোধন দরকার", cls: "bg-red-100 text-red-800" },
+};
+
+// A volunteer writer's own posts: write, save drafts, submit for review.
+// Published posts are locked; only an admin can change them.
+export default function WriterPage() {
+    const router = useRouter();
+    const { data: session, status } = useSession();
+    const role = (session?.user as { role?: string })?.role;
+    const [posts, setPosts] = useState<Post[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [editing, setEditing] = useState<unknown | null>(null);
+    const [showForm, setShowForm] = useState(false);
+    const { confirm, dialog } = useConfirm();
+
+    const load = useCallback(async () => {
+        try {
+            const res = await fetch("/api/writer/posts", { cache: "no-store" });
+            if (res.status === 401 || res.status === 403) {
+                signOut({ callbackUrl: "/admin/login" });
+                return;
+            }
+            const data = await res.json();
+            setPosts(Array.isArray(data.posts) ? data.posts : []);
+        } catch {
+            toast.error("লেখা লোড করা যায়নি");
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (status === "unauthenticated") {
+            router.push("/admin/login");
+            return;
+        }
+        if (status !== "authenticated") return;
+        if (role !== "writer") {
+            router.push("/admin/dashboard");
+            return;
+        }
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data load
+        load();
+    }, [status, role, router, load]);
+
+    const openEditor = async (id: string) => {
+        const res = await fetch(`/api/writer/posts/${id}`, { cache: "no-store" });
+        const data = await res.json().catch(() => ({}));
+        if (!data.success) {
+            toast.error(data.error || "লেখা খোলা যায়নি");
+            return;
+        }
+        setEditing(data.post);
+        setShowForm(true);
+    };
+
+    const remove = async (p: Post) => {
+        const ok = await confirm({
+            title: "লেখা মুছে ফেলবেন?",
+            message: <><strong>{p.title}</strong> স্থায়ীভাবে মুছে যাবে।</>,
+            confirmLabel: "মুছে ফেলুন",
+            cancelLabel: "বাতিল",
+            tone: "danger",
+        });
+        if (!ok) return;
+        const res = await fetch(`/api/writer/posts/${p._id}`, { method: "DELETE" });
+        const data = await res.json().catch(() => ({}));
+        if (data.success) {
+            toast.success("মুছে ফেলা হয়েছে");
+            load();
+        } else {
+            toast.error(data.error || "মুছতে সমস্যা হয়েছে");
+        }
+    };
+
+    if (status !== "authenticated" || role !== "writer" || loading) {
+        return (
+            <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center bg-gray-50">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-700"></div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="max-w-5xl mx-auto px-4 lg:px-6 py-6">
+            <Toaster />
+            {dialog}
+            <section className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
+                {showForm ? (
+                    <EventForm
+                        mode="writer"
+                        event={editing}
+                        onClose={() => {
+                            setShowForm(false);
+                            setEditing(null);
+                            load();
+                        }}
+                    />
+                ) : (
+                    <>
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+                            <div>
+                                <h2 className="text-2xl font-bold text-gray-800 leading-tight">আমার লেখা</h2>
+                                <p className="text-gray-600 text-sm mt-1">
+                                    লেখা জমা দিলে অ্যাডমিন রিভিউ করে প্রকাশ করবেন। প্রকাশের পর শুধু অ্যাডমিন পরিবর্তন করতে পারেন।
+                                </p>
+                            </div>
+                            <button
+                                onClick={() => { setEditing(null); setShowForm(true); }}
+                                className="flex items-center gap-2 px-4 py-2 bg-green-700 hover:bg-green-800 text-white rounded-lg font-medium self-start"
+                            >
+                                <Plus size={20} />
+                                নতুন লেখা
+                            </button>
+                        </div>
+
+                        {posts.length === 0 ? (
+                            <div className="text-center py-12 bg-gray-50 rounded-lg text-gray-500">
+                                এখনও কোনো লেখা নেই
+                            </div>
+                        ) : (
+                            <div className="space-y-3">
+                                {posts.map(p => {
+                                    const st = STATUS[p.reviewStatus || "draft"] || STATUS.draft;
+                                    return (
+                                        <div key={p._id} className="p-4 rounded-lg border border-gray-200">
+                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                                <div className="min-w-0">
+                                                    <div className="font-medium text-gray-900">{p.title}</div>
+                                                    <div className="flex items-center gap-2 mt-1 text-xs text-gray-500">
+                                                        <span className={`px-2 py-0.5 rounded-full font-medium ${st.cls}`}>{st.label}</span>
+                                                        {p.updatedAt && new Date(p.updatedAt).toLocaleDateString("bn-BD")}
+                                                    </div>
+                                                </div>
+                                                <div className="flex gap-2 shrink-0">
+                                                    {p.published ? (
+                                                        <a
+                                                            href={`/bn/events/${p.slug}`}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            className="flex items-center gap-1 px-3 py-1.5 text-sm text-green-700 hover:bg-green-50 rounded-lg"
+                                                        >
+                                                            <Eye size={16} /> দেখুন
+                                                        </a>
+                                                    ) : (
+                                                        <>
+                                                            <button
+                                                                onClick={() => openEditor(p._id)}
+                                                                className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg"
+                                                                title="সম্পাদনা করুন"
+                                                            >
+                                                                <Edit2 size={16} />
+                                                            </button>
+                                                            <button
+                                                                onClick={() => remove(p)}
+                                                                className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
+                                                                title="মুছে ফেলুন"
+                                                            >
+                                                                <Trash2 size={16} />
+                                                            </button>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            </div>
+                                            {p.reviewStatus === "rejected" && p.reviewNote && (
+                                                <p className="mt-3 text-sm text-red-800 bg-red-50 rounded px-3 py-2">
+                                                    <strong>অ্যাডমিনের মন্তব্য:</strong> {p.reviewNote}
+                                                </p>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </>
+                )}
+            </section>
+        </div>
+    );
+}

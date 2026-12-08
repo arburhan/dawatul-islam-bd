@@ -51,3 +51,14 @@ Home section components take a `locale` prop typed `"bn" | "en"`.
 ## Icons
 `@heroicons/react` (24/outline, 24/solid) mostly; `react-icons` and
 `lucide-react` also installed.
+
+## Admin dialogs — no window.confirm / prompt / alert
+The user rejected native browser dialogs in the dashboard. Use
+`src/app/admin/components/ui/Modal.tsx` for any dialog, and the
+`useConfirm()` hook (`ui/useConfirm.tsx`) for yes/no and text-input questions:
+`const { confirm, ask, dialog } = useConfirm();` →
+`if (!(await confirm({ title, message, confirmLabel, tone: 'danger' }))) return;`
+/ `const text = await ask({ title, label, required: true })` (null = cancelled),
+and render `{dialog}` once in the component. Validation messages → `toast`.
+Modals stack (a confirm over a detail modal); Esc closes only the top one.
+

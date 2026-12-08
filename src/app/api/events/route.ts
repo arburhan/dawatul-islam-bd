@@ -16,8 +16,13 @@ export async function GET(req: NextRequest) {
 
         const isAdmin = await getAdminEmail();
 
-        // Drafts are visible only to admins who explicitly ask with published=false
-        const filter = (isAdmin && !publishedOnly) ? {} : { published: true };
+        // Drafts are visible only to admins who explicitly ask with published=false.
+        // A writer's unsubmitted draft stays private to the writer.
+        // review=pending → only writer posts waiting for review.
+        const reviewPending = searchParams.get('review') === 'pending';
+        const filter = (isAdmin && !publishedOnly)
+            ? (reviewPending ? { reviewStatus: 'pending' } : { reviewStatus: { $ne: 'draft' } })
+            : { published: true };
 
         // Get total count for pagination
         const total = await Event.countDocuments(filter);
@@ -28,6 +33,8 @@ export async function GET(req: NextRequest) {
             .sort({ eventDate: -1, createdAt: -1 })
             .skip(skip)
             .limit(limit)
+            // Visitors never get author emails or review notes
+            .select(isAdmin ? {} : { createdBy: 0, reviewNote: 0, reviewedBy: 0 })
             .lean();
 
         return NextResponse.json({
