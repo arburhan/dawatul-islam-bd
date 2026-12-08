@@ -8,7 +8,6 @@ import {
   XMarkIcon,
   PhoneIcon,
   UserPlusIcon,
-  SparklesIcon,
   ChevronDownIcon
 } from '@heroicons/react/24/outline';
 import { Button } from '@headlessui/react';
@@ -91,17 +90,11 @@ export default function Header() {
       {/* Main Header - Improved */}
       <div className="bg-white">
         <div className="container-custom">
-          <div className="flex items-center justify-between py-5">
+          <div className="flex items-center justify-between py-3">
             {/* Logo - Fixed Colors */}
             <Link href={`/${locale}`} className="flex items-center space-x-3 group">
-              <div className="relative">
-                <div className="w-12 h-12 rounded-xl flex items-center justify-center shadow-lg group-hover:shadow-xl transition-all duration-300 group-hover:scale-105" style={{ background: `linear-gradient(135deg, var(--color-islamic-primary), var(--color-islamic-secondary))` }}>
-                  <Image src={DIBLogo} alt="Dawatul Islam Bangladesh Logo" className="object-cover rounded-full" />
-                  
-                </div>
-                <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center" style={{ backgroundColor: 'var(--color-islamic-accent)' }}>
-                  <SparklesIcon className="w-2.5 h-2.5" style={{ color: 'var(--color-islamic-dark)' }} />
-                </div>
+              <div className="w-12 h-12 shrink-0 transition-transform duration-300 group-hover:scale-105">
+                <Image src={DIBLogo} alt="Dawatul Islam Bangladesh Logo" className="w-full h-full object-contain" priority />
               </div>
               <div>
                 <h1 className="text-xl lg:text-2xl font-bold leading-tight text-gray-900 transition-colors duration-300 group-hover:text-green-700">

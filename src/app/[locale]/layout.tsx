@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { ReactNode } from 'react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import LocaleDocumentAttributes from '@/components/LocaleDocumentAttributes';
 import { Noto_Sans_Bengali, Inter } from 'next/font/google';
 
 // Configure Bengali font
@@ -122,36 +123,22 @@ export default async function LocaleLayout({
 
   // Providing all messages to the client side is the easiest way to get started
   const messages = await getMessages();
+  const fontClassName = `${locale === 'bn' ? notoSansBengali.variable : inter.variable} ${locale === 'bn' ? 'font-bengali' : 'font-english'}`;
 
   return (
-    <html
-      lang={locale}
-      dir="ltr"
-      className={`${locale === 'bn' ? notoSansBengali.variable : inter.variable} ${locale === 'bn' ? 'font-bengali' : 'font-english'}`}
-    >
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#1B4332" />
-        <link rel="icon" href="/public/images/DIBLogo.ico" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-        <link rel="manifest" href="/manifest.json" />
-      </head>
-      <body className="min-h-screen bg-gray-50">
-        <NextIntlClientProvider messages={messages}>
-          <div className="min-h-screen flex flex-col">
-            {/* Main Header */}
-            <Header />
+    <>
+      <LocaleDocumentAttributes locale={locale} fontClassName={fontClassName} />
+      <NextIntlClientProvider messages={messages}>
+        <div className={`${fontClassName} min-h-screen flex flex-col`}>
+          <Header />
 
-            {/* Main Content */}
-            <main className="flex-1">
-              {children}
-            </main>
+          <main className="flex-1">
+            {children}
+          </main>
 
-            {/* Footer */}
-            <Footer />
-          </div>
-        </NextIntlClientProvider>
-      </body>
-    </html>
+          <Footer />
+        </div>
+      </NextIntlClientProvider>
+    </>
   );
-} 
+}

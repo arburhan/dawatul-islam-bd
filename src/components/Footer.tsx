@@ -47,8 +47,8 @@ export default function Footer() {
           {/* Organization Info */}
           <div className="lg:col-span-2 space-y-6">
             <div className="flex items-center space-x-4">
-              <div className="w-14 h-14 bg-gradient-to-br from-islamic-primary to-islamic-secondary rounded-2xl flex items-center justify-center shadow-lg">
-                <Image src={DIBLogo} alt="Dawatul Islam Bangladesh Logo" className="object-cover rounded-full" />
+              <div className="w-14 h-14 shrink-0">
+                <Image src={DIBLogo} alt="Dawatul Islam Bangladesh Logo" className="w-full h-full object-contain" />
               </div>
               <div>
                 <h3 className="text-2xl font-bold text-white">

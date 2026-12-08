@@ -1,0 +1,58 @@
+# Architecture
+
+## Routing
+- `/` → `src/app/page.tsx` (client redirect to `/bn`); `next.config.ts` also
+  redirects `/` → `/bn` when `Accept-Language` contains `bn`.
+- Locale config: `src/i18n.ts` (locales `bn`, `en`; default `bn`), loaded by
+  the next-intl plugin in `next.config.ts`. Messages: `src/messages/{bn,en}.json`.
+- `src/app/layout.tsx`: root `<html>/<body>`, global metadata, `<Analytics />`.
+- `src/app/[locale]/layout.tsx`: validates locale, SEO metadata,
+  fonts (Noto Sans Bengali / Inter via `next/font`), `NextIntlClientProvider`,
+  Header + `<main>` + Footer. `LocaleDocumentAttributes` (client) sets
+  `<html lang>` and font class at runtime.
+
+### Public pages — `src/app/[locale]/`
+| Path | File | Notes |
+|---|---|---|
+| `/` | `page.tsx` | Home: Hero → Facebook button → Projects → DarulQarar → MarkazActivity → DonatorForm → EventsSection → StatsSection → MosqueMap → PrayerCard |
+| `/projects` | `projects/page.tsx` | Reuses `home/Projects` |
+| `/markaz-activity` | `markaz-activity/page.tsx` | |
+| `/donator` | `donator/page.tsx` | |
+| `/monthly-donate` | `monthly-donate/{page,MonthlyDonate}.tsx` | POST `/api/donation` |
+| `/volunteer` | `volunteer/page.tsx` (largest page, ~600 lines) | POST `/api/volunteer` |
+| `/events`, `/events/[slug]` | `events/…` | GET `/api/events?published=true`; body rendered by `LexicalRenderer` |
+| `/contact`, `/about` | | about link commented out of nav |
+| `/under-development` | | placeholder target for unfinished links |
+
+Unused home components (imported nowhere / commented out): `NavigationCards`,
+`LatestUpdates`, `CallToAction`.
+
+### Admin — `src/app/admin/` (see admin-and-api.md)
+`login`, `register`, `verify-email`, `pending`, `dashboard`. Own layout with
+`AdminSessionProvider` (next-auth `SessionProvider`).
+
+## Data flow
+Client form → `fetch('/api/...')` → route handler → `src/lib/db.ts` helper →
+mongoose model (`src/lib/models.ts`) → MongoDB. Connection is cached on
+`global.__mongooseClient__` (`src/lib/mongoose.ts`). If `MONGO_URI`/`MONGODB_URI`
+is missing, list helpers return `[]` and write helpers throw.
+
+`src/lib/google-sheets.ts` exists but is not imported anywhere (legacy; the
+function named `appendDonationToSheet` in db.ts actually writes to MongoDB).
+
+## Lexical editor (events)
+`src/components/LexicalEditor.tsx` + `plugins/*` (Toolbar, Images, Video,
+Audio, Media) + `nodes/*` (custom Image/Video/Audio nodes) + `modals/*`.
+Event `content` is stored as Lexical JSON string; `LexicalRenderer.tsx` renders it.
+
+## Env vars (names only — values in `.env.local`, never commit)
+`MONGODB_URI` (or `MONGO_URI`), `NEXT_PUBLIC_SITE_URL`, `NEXTAUTH_URL`,
+`NEXTAUTH_SECRET`, `EMAIL_SERVER`, `EMAIL_PORT`, `EMAIL_FROM`, `APP_PASSWORD`,
+`ADMIN_MANUAL_SECRET`, `GOOGLE_*` (sheets/oauth, currently unused),
+`UPLOADTHING_*` (unused).
+
+## Static assets
+- Logo: `public/images/DIBLogo.png` (Header/Footer import it from `public/`),
+  duplicate at `src/lib/images/DIBLogo.png` (Hero imports via `@/lib/images`).
+- Other images: `src/lib/images/{complexImage,darulQarar,donate}.png`.
+- `public/og-image.png`, `public/manifest.json`, `public/images/islamic-pattern.svg`.

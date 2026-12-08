@@ -10,17 +10,13 @@ export const metadata: Metadata = {
 const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     return (
         <AdminSessionProvider>
-            <html lang="en">
-                <body className="min-h-screen bg-gray-50">
-                    <header className="bg-white shadow-sm">
-                        <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
-                            <Link href="/" className="text-xl font-bold text-blue-700">Dawatul Islam</Link>                           
-                        </div>
-                    </header>
+            <header className="bg-white shadow-sm">
+                <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+                    <Link href="/" className="text-xl font-bold text-blue-700">Dawatul Islam</Link>
+                </div>
+            </header>
 
-                    <main className="py-8 px-4">{children}</main>
-                </body>
-            </html>
+            <main className="py-8 px-4">{children}</main>
         </AdminSessionProvider>
     );
 };

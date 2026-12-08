@@ -7,7 +7,6 @@ import {
   StarIcon,
   ArrowRightIcon,
   ShieldCheckIcon,
-  SparklesIcon,
   GlobeAltIcon
 } from '@heroicons/react/24/solid';
 
@@ -30,7 +29,7 @@ export default function Hero() {
   const t = (en: string, bn: string) => (locale === 'bn' ? bn : en);
 
   return (
-    <section className="relative min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-emerald-50/20 flex items-center overflow-hidden">
+    <section className="relative bg-gradient-to-br from-slate-50 via-blue-50/30 to-emerald-50/20 flex items-center overflow-hidden">
       {/* Enhanced Background Elements */}
       <div className="absolute inset-0">
         {/* Animated gradient orbs */}
@@ -44,13 +43,13 @@ export default function Hero() {
         <div className="absolute bottom-32 left-1/3 w-2 h-2 bg-islamic-light/50 rounded-full animate-bounce" style={{ animationDelay: '2.5s' }}></div>
       </div>
 
-      <div className="relative container-custom py-20">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-20 items-center">
+      <div className="relative container-custom py-3 lg:py-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center">
 
           {/* Enhanced Content */}
-          <div className="space-y-10">
+          <div className="space-y-8">
             {/* Premium Badge - Fixed Colors */}
-            <div className="inline-flex items-center bg-blue-50 border border-blue-200 rounded-full px-8 py-4 shadow-lg backdrop-blur-sm">
+            <div className="inline-flex items-center bg-blue-50 border border-blue-200 rounded-full px-5 py-2.5 shadow-sm backdrop-blur-sm">
               <div className="flex items-center space-x-3">
                 <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: `linear-gradient(135deg, var(--color-islamic-primary), var(--color-islamic-secondary))` }}>
                   <StarIcon className="w-5 h-5 text-white" />
@@ -62,8 +61,8 @@ export default function Hero() {
             </div>
 
             {/* Enhanced Main Heading - Reduced Size */}
-            <div className="space-y-6">
-              <h1 className="text-4xl lg:text-6xl font-black leading-[0.9] text-gray-900">
+            <div className="space-y-5">
+              <h1 className="text-3xl lg:text-4xl font-black leading-tight text-gray-900">
                 {t(' Center for Nurturing Wisdom and Da`\'`wah ', 'প্রজ্ঞা ও দাওয়াতের পরিচর্যা কেন্দ্র')}
               </h1>
 
@@ -73,7 +72,7 @@ export default function Hero() {
             </div>
 
             {/* Enhanced CTA Buttons - Fixed Colors */}
-            <div className="flex flex-col sm:flex-row gap-8">
+            <div className="flex flex-col sm:flex-row gap-4">
               <Button
                 onClick={() => router.push(`/bn/monthly-donate`)}
                 className="group relative text-white px-10 py-5 rounded-2xl font-bold text-xl transition-all duration-500 flex items-center justify-center shadow-2xl hover:shadow-3xl transform hover:-translate-y-2 overflow-hidden cursor-pointer"
@@ -91,22 +90,17 @@ export default function Hero() {
           {/* Enhanced Visual Element */}
           <div className="relative">
             {/* Main Card */}
-            <div className="bg-white/98 backdrop-blur-lg rounded-3xl p-10 shadow-2xl border border-white/20 relative overflow-hidden">
+            <div className="bg-white/98 backdrop-blur-lg rounded-3xl p-6 lg:p-8 shadow-2xl border border-white/20 relative overflow-hidden">
               {/* Decorative elements */}
               <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-islamic-accent/20 to-transparent rounded-full -translate-y-16 translate-x-16"></div>
               <div className="absolute bottom-0 left-0 w-24 h-24 bg-gradient-to-tr from-islamic-primary/10 to-transparent rounded-full translate-y-12 -translate-x-12"></div>
 
               {/* Header - Fixed Colors */}
-              <div className="text-center mb-10 relative z-10">
-                <div className="relative inline-block mb-8">
-                  <div className="w-24 h-24 rounded-3xl flex items-center justify-center shadow-2xl" style={{ background: `linear-gradient(135deg, var(--color-islamic-primary), var(--color-islamic-secondary))` }}>
-                    <Image src={DIBLogo} alt="Dawatul Islam Bangladesh Logo" className="object-cover rounded-full" />
-                  </div>
-                  <div className="absolute -top-2 -right-2 w-8 h-8 rounded-full flex items-center justify-center shadow-lg" style={{ backgroundColor: 'var(--color-islamic-accent)' }}>
-                    <SparklesIcon className="w-5 h-5" style={{ color: 'var(--color-islamic-dark)' }} />
-                  </div>
+              <div className="text-center mb-8 relative z-10">
+                <div className="w-24 h-24 mx-auto mb-6">
+                  <Image src={DIBLogo} alt="Dawatul Islam Bangladesh Logo" className="w-full h-full object-contain" />
                 </div>
-                <h3 className="text-4xl font-bold text-gray-900 mb-4">
+                <h3 className="text-3xl lg:text-4xl font-bold leading-snug text-gray-900 mb-3">
                   {t(' Extend Your Hand of Charity', 'আপনার দানের হাতকে প্রসারিত করুন')}
                 </h3>
                 <p className="text-gray-600 text-xl font-medium">
@@ -115,27 +109,27 @@ export default function Hero() {
               </div>
 
               {/* Enhanced Stats */}
-              <div className="grid grid-cols-3 gap-8 mb-10">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
                 <div className="text-center group">
-                  <div className="text-4xl font-black text-green-700 mb-2 group-hover:scale-110 transition-transform duration-300">{t('10,000+', '১০,০০০+')}</div>
+                  <div className="text-3xl font-black text-green-700 mb-1 group-hover:scale-110 transition-transform duration-300">{t('10,000+', '১০,০০০+')}</div>
                   <div className="text-sm text-gray-500 font-semibold uppercase tracking-wider">{t('Helped', 'সাহায্যপ্রাপ্ত')}</div>
                 </div>
                 <div className="text-center group">
-                  <div className="text-4xl font-black text-green-700 mb-2 group-hover:scale-110 transition-transform duration-300">{t('100+', '১০০+')}</div>
+                  <div className="text-3xl font-black text-green-700 mb-1 group-hover:scale-110 transition-transform duration-300">{t('100+', '১০০+')}</div>
                   <div className="text-sm text-gray-500 font-semibold uppercase tracking-wider">{t('Volunteers', 'স্বেচ্ছাসেবক')}</div>
                 </div>
                 <div className="text-center group">
-                  <div className="text-4xl font-black text-green-700 mb-2 group-hover:scale-110 transition-transform duration-300">{t('24/7', '২৪/৭')}</div>
+                  <div className="text-3xl font-black text-green-700 mb-1 group-hover:scale-110 transition-transform duration-300">{t('24/7', '২৪/৭')}</div>
                   <div className="text-sm text-gray-500 font-semibold uppercase tracking-wider">{t('Service', 'সেবা')}</div>
                 </div>
                 <div className="text-center group">
-                  <div className="text-4xl font-black text-green-700 mb-2 group-hover:scale-110 transition-transform duration-300">{t('6', '৬টি')}</div>
+                  <div className="text-3xl font-black text-green-700 mb-1 group-hover:scale-110 transition-transform duration-300">{t('6', '৬টি')}</div>
                   <div className="text-sm text-gray-500 font-semibold uppercase tracking-wider">{t('Projects', 'প্রকল্প')}</div>
                 </div>
               </div>
 
               {/* Enhanced Emergency Contact */}
-              <div className="bg-gradient-to-r from-red-50 to-red-100/50 border-2 border-red-200/50 rounded-2xl p-8 mb-8 relative overflow-hidden">
+              <div className="bg-gradient-to-r from-red-50 to-red-100/50 border-2 border-red-200/50 rounded-2xl p-5 lg:p-6 mb-6 relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-20 h-20 bg-red-200/30 rounded-full -translate-y-10 translate-x-10"></div>
                 <div className="flex items-center relative z-10">
                   <div className="w-16 h-16 bg-gradient-to-br from-red-500 to-red-600 rounded-2xl flex items-center justify-center mr-6 shadow-lg">
@@ -171,7 +165,7 @@ export default function Hero() {
         </div>
 
         {/* Global Impact Indicator */}
-        <div className="mt-20 text-center">
+        <div className="mt-12 text-center">
             <div className="inline-flex items-center space-x-4 bg-white/90 backdrop-blur-sm rounded-full px-8 py-4 shadow-xl">
             <GlobeAltIcon className="w-8 h-8 text-green-700" />
             <span className="text-lg font-bold text-gray-800">
