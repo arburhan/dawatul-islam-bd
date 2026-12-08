@@ -65,11 +65,11 @@ export default function DonatorForm({ locale = 'bn' }: DonatorFormProps) {
             const result = await res.json();
             if (result.success) {
 
-                toast.success(locale === 'bn' ? '🎉 জাযাকাল্লাহ খাইর! আপনার দানের তথ্য সফলভাবে সংরক্ষিত হয়েছে!' :
+                toast.success(locale === 'bn' ? '🎉 জাযাকাল্লাহ খাইর! আপনার দানের তথ্য সফলভাবে সংরক্ষিত হয়েছে! খুব শীঘ্রই আমরা আপনার সাথে যোগাযোগ করব ইনশাআল্লাহ ' :
                     '🎉 Jajakallah khair! Your donation has been saved successfully!');
 
                 setMessage(locale === 'bn'
-                    ? '🎉 জাযাকাল্লাহ খাইর! আপনার দানের তথ্য সফলভাবে সংরক্ষিত হয়েছে!'
+                    ? '🎉 জাযাকাল্লাহ খাইর! আপনার দানের তথ্য সফলভাবে সংরক্ষিত হয়েছে!খুব শীঘ্রই আমরা আপনার সাথে যোগাযোগ করব ইনশাআল্লাহ '
                     : '🎉 Jajakallah khair! Your donation has been saved successfully!');
                 setForm({
                     name: '',
