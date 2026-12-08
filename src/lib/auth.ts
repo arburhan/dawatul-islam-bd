@@ -1,6 +1,6 @@
 import { type NextAuthOptions } from "next-auth";
 import EmailProvider from "next-auth/providers/email";
-import { listAdmins } from '@/lib/db';
+import { getAdminRole, listAdmins } from '@/lib/db';
 import { MongoClient } from 'mongodb';
 import { MongoDBAdapter } from '@next-auth/mongodb-adapter';
 import nodemailer from 'nodemailer';
@@ -167,12 +167,13 @@ export const authOptions: NextAuthOptions = {
             if (user) {
                 token.email = user.email;
                 token.name = user.name;
-                
-                // ✅ Admin role add করব token এ
-                const admins = await listAdmins();
-                const adminRecord = admins.find(a => a.email.toLowerCase() === (user.email || '').toLowerCase());
-                token.role = adminRecord?.role || 'unknown';
-                console.log('🔑 JWT Token created:', { email: token.email, role: token.role });
+            }
+            // ✅ Re-read the role from the DB on every check, so an approval or
+            // removal shows up without logging out and back in.
+            try {
+                token.role = (await getAdminRole(String(token.email || ''))) || 'unknown';
+            } catch (error) {
+                console.error('JWT role lookup failed:', error);
             }
             return token;
         },

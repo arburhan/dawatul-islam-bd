@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { addAdminRequest, listAdmins } from '../../../../lib/db';
 import nodemailer from 'nodemailer';
+import { escapeHtml } from '@/lib/escape-html';
 import connectDB from '@/lib/mongoose';
 import { AdminInvite } from '@/lib/models';
 import { isInviteUsable, usableInviteFilter } from '@/lib/admin-invite';
@@ -15,9 +16,6 @@ const transporter = nodemailer.createTransport({
         pass: process.env.APP_PASSWORD || process.env.EMAIL_PASSWORD || '',
     }
 });
-
-const escapeHtml = (v: string) =>
-    v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 
 export async function POST(req: Request) {
     try {

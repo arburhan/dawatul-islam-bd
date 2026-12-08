@@ -2,6 +2,7 @@ import { requireAdmin } from '@/lib/admin-guard';
 import { NextResponse } from 'next/server';
 import { approveAdmin, listAdmins } from '../../../../lib/db';
 import nodemailer from 'nodemailer';
+import { escapeHtml } from '@/lib/escape-html';
 
 // ✅ Create email transporter
 const transporter = nodemailer.createTransport({
@@ -21,15 +22,15 @@ export async function POST(req: Request) {
         const body = await req.json();
         if (!body?.email) return NextResponse.json({ success: false, message: 'Missing email' }, { status: 400 });
         
-        const access = Array.isArray(body.access) ? body.access : [];
-        
-        // ✅ Get admin name
+        // ✅ Only an existing *requested* account can be approved
         const admins = await listAdmins();
-        const admin = admins.find(a => a.email.toLowerCase() === body.email.toLowerCase());
-        const adminName = admin?.name || 'Admin';
+        const admin = admins.find(a => a.email.toLowerCase() === String(body.email).toLowerCase());
+        if (!admin) return NextResponse.json({ success: false, message: 'No such registration' }, { status: 404 });
+        if (admin.role === 'admin') return NextResponse.json({ success: true, message: 'Already an admin' });
+        const adminName = admin.name || 'Admin';
 
         // ✅ Approve admin
-        const res = await approveAdmin(body.email, access);
+        const res = await approveAdmin(admin.email, []);
 
         // ✅ Send approval email
         try {
@@ -58,7 +59,7 @@ export async function POST(req: Request) {
                         <h1>🎉 আপনার অনুমোদন হয়েছে!</h1>
                     </div>
                     <div class="content">
-                        <p>আপনাকে স্বাগতম, <strong>${adminName}</strong>!</p>
+                        <p>আপনাকে স্বাগতম, <strong>${escapeHtml(adminName)}</strong>!</p>
                         <div class="success-box">
                             <strong>✅ সাফল্য!</strong><br/>
                             আপনার এডমিন রেজিস্ট্রেশন অনুরোধ অনুমোদিত হয়েছে। এখন আপনি আমাদের এডমিন প্যানেলে সম্পূর্ণ অ্যাক্সেস পাবেন।
@@ -71,7 +72,7 @@ export async function POST(req: Request) {
                         <p><strong>ধাপগুলি:</strong></p>
                         <ol style="color: #333; line-height: 1.8;">
                             <li>উপরের বোতাম ক্লিক করুন বা লিঙ্কটি কপি করুন</li>
-                            <li>আপনার ইমেল ঠিকানা প্রবেশ করুন: <strong>${body.email}</strong></li>
+                            <li>আপনার ইমেল ঠিকানা প্রবেশ করুন: <strong>${escapeHtml(admin.email)}</strong></li>
                             <li>আপনার মেইলবক্সে সাইন-ইন লিঙ্কটি খুঁজুন এবং ক্লিক করুন</li>
                             <li>এডমিন ড্যাশবোর্ডে স্বাগতম!</li>
                         </ol>
@@ -86,14 +87,14 @@ export async function POST(req: Request) {
             </html>
             `;
 
-            console.log('📧 Sending approval email to:', body.email);
+            console.log('📧 Sending approval email to:', admin.email);
             await transporter.sendMail({
                 from: process.env.EMAIL_FROM,
-                to: body.email,
+                to: admin.email,
                 subject: '✅ Muslim Aid Admin - আপনার অনুমোদন হয়েছে!',
                 html: emailHtml,
             });
-            console.log('✅ Approval email sent successfully to:', body.email);
+            console.log('✅ Approval email sent successfully to:', admin.email);
         } catch (emailError) {
             console.error('⚠️ Warning: Failed to send approval email:', emailError);
             // Continue anyway - admin is approved even if email fails

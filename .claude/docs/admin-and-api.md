@@ -13,8 +13,10 @@ Next route files may not export other values).
 - NextAuth v4, **EmailProvider** (magic link via nodemailer/Gmail SMTP),
   MongoDBAdapter, JWT sessions (30 days).
 - `signIn` callback: allowed only if an `Admin` doc with that email has role
-  `admin` or `requested`. `jwt` callback copies role into token; `session`
-  exposes `session.user.role`.
+  `admin` or `requested`. `jwt` callback re-reads the role from the DB on every
+  call (`getAdminRole`), so approvals/removals apply without re-login;
+  `session` exposes `session.user.role`. Dashboard signs out any role other
+  than `admin`/`requested`.
 - Pages: signIn `/admin/login`, verifyRequest `/admin/verify-email`.
 - Dashboard (`admin/dashboard/page.tsx`, client) redirects: unauthenticated →
   `/admin/login`; role `requested` → `/admin/pending`.
@@ -28,7 +30,7 @@ Next route files may not export other values).
   the token, so a link can be copied only right after it's created).
 
 ## Dashboard sections (`AdminSidebar` keys → component)
-`requested` → RequestedAdmin · `other` → OtherAdmin · `invites` → AdminInvites · `events` → EventsManager
+`requested` → RequestedAdmin (Approve / Reject) · `other` → OtherAdmin (DB list, Remove) · `invites` → AdminInvites · `events` → EventsManager
 (+ EventForm with LexicalEditor) · `volunteers` → VolunteersTable ·
 `monthly` / `yearly` → DonatorsTable(period).
 
@@ -41,17 +43,17 @@ Next route files may not export other values).
 | `events` | POST | create event (`createdBy` = admin email) | requireAdmin |
 | `events/[id]` | GET/PUT/DELETE | single event; drafts hidden from non-admins | GET getAdminEmail, PUT/DELETE requireAdmin |
 | `admin/list-admins` | GET | | requireAdmin |
-| `admin/approve-admin` | POST | set role admin + send email | requireAdmin |
+| `admin/approve-admin` | POST | approve an existing `requested` account (no upsert) + email | requireAdmin |
+| `admin/remove-admin` | POST | delete an admin or pending request (`{ email }`); not yourself, not the last admin | requireAdmin |
 | `admin/request-admin` | POST | create requested admin; needs `invite` token, consumes it | valid invite |
 | `admin/invites` | GET/POST/DELETE | list / create one-time link (returns raw token once) / revoke `?id=` | requireAdmin |
 | `admin/invite-status?token=` | GET | `{ valid }` for the register page | public |
-| `admin/manual-approve` | POST | approve with `ADMIN_MANUAL_SECRET` | secret |
+| `admin/manual-approve` | POST | approve an existing registration with `ADMIN_MANUAL_SECRET` (disabled if unset/<16 chars; timing-safe compare) | secret |
 | `admin/list-volunteers` | GET | | requireAdmin |
 | `admin/list-donators?period=monthly\|yearly` | GET | | requireAdmin |
 | `admin/add-note` | POST | Note (author = admin email, set server-side) | requireAdmin |
 | `admin/log-call` | POST | Call log + toggle `contacted` (by = admin email) | requireAdmin |
 | `admin/seed-db` | POST | creates `admin@dibd.com` master admin | only when Admin collection is empty |
-| `admin/debug-store` | GET | debug dump | requireAdmin |
 
 ## Models (`src/lib/models.ts`, mongoose)
 - **Admin**: name, email (unique), role (`requested`|`admin`), access[], requestedAt, invitedBy
@@ -75,6 +77,9 @@ the previous slug into `oldSlugs`; `/[locale]/events/[slug]` permanently
 redirects an old slug to the current one. Old Bangla-slug events get migrated
 by opening them in the admin form and saving (list shows an amber badge).
 
-DB helpers in `src/lib/db.ts`: addAdminRequest, listAdmins, approveAdmin,
+DB helpers in `src/lib/db.ts`: addAdminRequest, listAdmins, getAdminRole, approveAdmin,
 appendNote, logCall, submitVolunteerForm, appendDonationToSheet (writes Mongo),
 listVolunteers, listDonators. Event CRUD is inline in the events routes.
+
+User text placed in HTML emails goes through `escapeHtml` (`src/lib/escape-html.ts`).
+The `access[]` field on Admin is not enforced anywhere (every admin has full access).

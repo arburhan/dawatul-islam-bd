@@ -15,11 +15,21 @@ export async function listAdmins() {
     return rows.map(r => ({ name: r.name || '', email: r.email || '', role: r.role || '', access: r.access || [], invitedBy: r.invitedBy || '' }));
 }
 
+/** Current role for an email straight from the DB ('' if unknown). */
+export async function getAdminRole(email: string): Promise<string> {
+    const conn = await connectMongoose();
+    if (!conn || !email) return '';
+    const escaped = email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const doc = await Admin.findOne({ email: { $regex: new RegExp(`^${escaped}$`, 'i') } }).select('role').lean() as { role?: string } | null;
+    return doc?.role || '';
+}
+
 export async function approveAdmin(email: string, access: string[] = []) {
     const conn = await connectMongoose();
     if (!conn) throw new Error('MONGO_URI not configured');
-    await Admin.updateOne({ email }, { $set: { role: 'admin', access, requestedAt: new Date() } }, { upsert: true });
-    return { success: true };
+    // No upsert: only an existing registration can be approved
+    const res = await Admin.updateOne({ email }, { $set: { role: 'admin', access, requestedAt: new Date() } });
+    return { success: res.matchedCount > 0 };
 }
 
 export async function appendNote(kind: 'volunteer' | 'donator' | 'admin', refId: string, note: string, author: string) {

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { approveAdmin, listAdmins } from '@/lib/db';
 import nodemailer from 'nodemailer';
+import crypto from 'crypto';
+import { escapeHtml } from '@/lib/escape-html';
 
 // ✅ Create email transporter
 const transporter = nodemailer.createTransport({
@@ -23,9 +25,15 @@ export async function POST(req: NextRequest) {
         const { email, adminSecret } = await req.json();
 
         // ✅ Simple security check
-        const SECRET = process.env.ADMIN_MANUAL_SECRET || 'dev-secret-change-in-production';
+        // Disabled unless a strong secret is configured (no default fallback)
+        const SECRET = process.env.ADMIN_MANUAL_SECRET || '';
+        if (SECRET.length < 16) {
+            return NextResponse.json({ error: 'Manual approve is disabled' }, { status: 503 });
+        }
+        const given = Buffer.from(String(adminSecret ?? ''));
+        const expected = Buffer.from(SECRET);
         
-        if (adminSecret !== SECRET) {
+        if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
             return NextResponse.json(
                 { error: 'Invalid admin secret' },
                 { status: 401 }
@@ -42,10 +50,13 @@ export async function POST(req: NextRequest) {
         // ✅ Get admin name
         const admins = await listAdmins();
         const admin = admins.find(a => a.email.toLowerCase() === email.toLowerCase());
-        const adminName = admin?.name || 'Admin';
+        if (!admin) {
+            return NextResponse.json({ error: 'No registration found for this email' }, { status: 404 });
+        }
+        const adminName = admin.name || 'Admin';
 
         // ✅ Admin কে approve করব
-        await approveAdmin(email, []);
+        await approveAdmin(admin.email, []);
 
         // ✅ Send approval email
         try {
@@ -74,7 +85,7 @@ export async function POST(req: NextRequest) {
                         <h1>🎉 আপনার অনুমোদন হয়েছে!</h1>
                     </div>
                     <div class="content">
-                        <p>আপনাকে স্বাগতম, <strong>${adminName}</strong>!</p>
+                        <p>আপনাকে স্বাগতম, <strong>${escapeHtml(adminName)}</strong>!</p>
                         <div class="success-box">
                             <strong>✅ সাফল্য!</strong><br/>
                             আপনার এডমিন রেজিস্ট্রেশন অনুরোধ অনুমোদিত হয়েছে। এখন আপনি আমাদের এডমিন প্যানেলে সম্পূর্ণ অ্যাক্সেস পাবেন।
@@ -87,7 +98,7 @@ export async function POST(req: NextRequest) {
                         <p><strong>ধাপগুলি:</strong></p>
                         <ol style="color: #333; line-height: 1.8;">
                             <li>উপরের বোতাম ক্লিক করুন বা লিঙ্কটি কপি করুন</li>
-                            <li>আপনার ইমেল ঠিকানা প্রবেশ করুন: <strong>${email}</strong></li>
+                            <li>আপনার ইমেল ঠিকানা প্রবেশ করুন: <strong>${escapeHtml(email)}</strong></li>
                             <li>আপনার মেইলবক্সে সাইন-ইন লিঙ্কটি খুঁজুন এবং ক্লিক করুন</li>
                             <li>এডমিন ড্যাশবোর্ডে স্বাগতম!</li>
                         </ol>

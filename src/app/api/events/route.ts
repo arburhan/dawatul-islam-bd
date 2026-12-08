@@ -11,8 +11,8 @@ export async function GET(req: NextRequest) {
 
         const { searchParams } = new URL(req.url);
         const publishedOnly = searchParams.get('published') !== 'false';
-        const page = parseInt(searchParams.get('page') || '1');
-        const limit = parseInt(searchParams.get('limit') || '30');
+        const page = Math.max(parseInt(searchParams.get('page') || '1') || 1, 1);
+        const limit = Math.min(Math.max(parseInt(searchParams.get('limit') || '30') || 30, 1), 50);
 
         const isAdmin = await getAdminEmail();
 

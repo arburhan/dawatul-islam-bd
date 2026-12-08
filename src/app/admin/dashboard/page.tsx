@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSession } from "next-auth/react";
+import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Toaster } from 'react-hot-toast';
 import AdminSidebar from "../components/AdminSidebar";
@@ -28,10 +28,8 @@ export default function DashboardPage() {
         // ✅ যদি pending/requested role থাকে তাহলে pending page এ রিডাইরেক্ট করব
         if (status === 'authenticated') {
             const userRole = (session?.user as { role?: string })?.role;
-            console.log('🔐 Dashboard Auth Check:', { role: userRole, email: session?.user?.email });
 
             if (userRole === 'requested') {
-                console.log('⏳ Redirecting pending admin to pending page');
                 router.push('/admin/pending');
                 return;
             }
@@ -39,7 +37,11 @@ export default function DashboardPage() {
             // ✅ Admin role থাকলে dashboard দেখাবে
             if (userRole === 'admin') {
                 setLoading(false);
+                return;
             }
+
+            // ❌ Removed / unknown account: sign out instead of spinning forever
+            signOut({ callbackUrl: '/admin/login' });
         }
     }, [status, router, session]);
 

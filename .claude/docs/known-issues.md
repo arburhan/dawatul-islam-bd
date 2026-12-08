@@ -3,16 +3,18 @@
 Remove an item when it is fixed.
 
 ## Security
-- `manual-approve` falls back to `'dev-secret-change-in-production'` if
-  `ADMIN_MANUAL_SECRET` is unset.
 - `donation`, `volunteer`, `admin/invite-status` are public with no rate limiting.
 
 ## Config
+- Email templates (magic link, register, approve) still say "Muslim Aid";
+  each route creates its own nodemailer transporter (duplicated config).
+- Event cover/inline images are stored as base64 in MongoDB (up to 2 MB each);
+  `/api/events` list returns full content + images, so pages get heavy.
+- Unused env vars in `.env.local`: `GOOGLE_*`, `UPLOADTHING_*`.
 - `apple-touch-icon` points at `/images/DIBLogo.png` (no dedicated 180×180 icon).
 - `tailwind.config.ts` is ignored by Tailwind v4 (see ui-conventions.md).
 - Root metadata title is still "New Muslim Support - Bangladesh"; locale layout
   overrides it. `verification.google` is a placeholder string.
-- Magic-link email template says "Muslim Aid" branding, not DIB.
 
 ## Lint
 - `npm run lint` reports 30 errors (all pre-existing code, none block the
