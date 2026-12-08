@@ -51,7 +51,7 @@ export default function VerifyEmail() {
     }, [router, session, status]);
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-50 to-emerald-100 p-6">
+        <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center bg-gradient-to-br from-green-50 to-emerald-100 p-6">
             <div className="bg-white rounded-2xl shadow-lg p-10 max-w-md w-full text-center">
                 <div className="mb-6">
                     <div className="flex justify-center">

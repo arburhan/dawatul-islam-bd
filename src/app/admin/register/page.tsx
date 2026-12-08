@@ -95,7 +95,7 @@ function RegisterForm() {
 
     if (registered) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-50 to-emerald-50 p-6">
+            <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center bg-gradient-to-br from-green-50 to-emerald-50 p-6">
                 <div className="w-full max-w-md bg-white rounded-2xl shadow-lg p-8 text-center">
                     <div className="mb-4">
                         <svg className="w-16 h-16 mx-auto text-green-500 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -118,7 +118,7 @@ function RegisterForm() {
 
     if (inviteValid !== true) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-50 to-emerald-50 p-6">
+            <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center bg-gradient-to-br from-green-50 to-emerald-50 p-6">
                 <div className="w-full max-w-md bg-white rounded-2xl shadow-lg p-8 text-center">
                     {inviteValid === null ? (
                         <div className="flex items-center justify-center gap-3 text-gray-600">
@@ -145,7 +145,7 @@ function RegisterForm() {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-50 to-emerald-50 p-6">
+        <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center bg-gradient-to-br from-green-50 to-emerald-50 p-6">
             <div className="w-full max-w-md bg-white rounded-2xl shadow-lg p-8">
                 <h2 className="text-2xl font-bold text-center text-green-700 mb-2">Admin Registration</h2>
                 <p className="text-center text-gray-600 mb-6 text-sm">নতুন অ্যাডমিন অ্যাকাউন্ট তৈরি করুন</p>

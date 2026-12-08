@@ -31,7 +31,9 @@ Unused home components (imported nowhere / commented out): `NavigationCards`,
 
 ### Admin — `src/app/admin/` (see admin-and-api.md)
 `login`, `register`, `verify-email`, `pending`, `dashboard`. Own layout with
-`AdminSessionProvider` (next-auth `SessionProvider`).
+`AdminSessionProvider` (next-auth `SessionProvider`) and `AdminHeader`
+(sticky 4rem top bar: logo, View site, signed-in user, Logout). Admin pages
+size themselves with `min-h-[calc(100vh-4rem)]`; `<main>` has no padding.
 
 ## Data flow
 Client form → `fetch('/api/...')` → route handler → `src/lib/db.ts` helper →

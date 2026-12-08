@@ -42,7 +42,7 @@ export default function PendingPage() {
     // ✅ Show loading while checking auth status
     if (status === 'loading') {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-gray-50">
+            <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center bg-gray-50">
                 <div className="text-center">
                     <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
                     <p className="text-gray-600">লোড হচ্ছে...</p>
@@ -52,7 +52,7 @@ export default function PendingPage() {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-amber-50 to-orange-50 p-6">
+        <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center bg-gradient-to-br from-amber-50 to-orange-50 p-6">
             {/* Logout Button - Top Right */}
             <div className="fixed top-6 right-6">
                 <button

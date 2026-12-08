@@ -77,7 +77,7 @@ export default function LoginForm() {
     }, [searchParams]);
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-50 p-6">
+        <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-50 p-6">
             <div className="w-full max-w-md bg-white rounded-2xl shadow-lg p-8">
                 {loading && (
                     <div className="fixed inset-0 bg-black/50 flex items-center justify-center rounded-2xl z-50">
