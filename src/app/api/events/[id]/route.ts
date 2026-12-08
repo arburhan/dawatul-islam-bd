@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
+import { getAdminEmail, requireAdmin } from '@/lib/admin-guard';
 import connectDB from '@/lib/mongoose';
 import { Event } from '@/lib/models';
 
@@ -28,8 +28,7 @@ export async function GET(
         }
 
         // Check if user is admin
-        const session = await getServerSession();
-        const isAdmin = session?.user?.email;
+        const isAdmin = await getAdminEmail();
 
         // If not admin and event is not published, deny access
         if (!isAdmin && !(event as any).published) {
@@ -58,14 +57,8 @@ export async function PUT(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await getServerSession();
-
-        if (!session?.user?.email) {
-            return NextResponse.json(
-                { success: false, error: 'Unauthorized' },
-                { status: 401 }
-            );
-        }
+        const guard = await requireAdmin();
+        if (guard.error) return guard.error;
 
         await connectDB();
 
@@ -134,14 +127,8 @@ export async function DELETE(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await getServerSession();
-
-        if (!session?.user?.email) {
-            return NextResponse.json(
-                { success: false, error: 'Unauthorized' },
-                { status: 401 }
-            );
-        }
+        const guard = await requireAdmin();
+        if (guard.error) return guard.error;
 
         await connectDB();
 

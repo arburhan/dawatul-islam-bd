@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/admin-guard';
 import { NextResponse } from 'next/server';
 import { approveAdmin, listAdmins } from '../../../../lib/db';
 import nodemailer from 'nodemailer';
@@ -14,6 +15,8 @@ const transporter = nodemailer.createTransport({
 });
 
 export async function POST(req: Request) {
+    const guard = await requireAdmin();
+    if (guard.error) return guard.error;
     try {
         const body = await req.json();
         if (!body?.email) return NextResponse.json({ success: false, message: 'Missing email' }, { status: 400 });

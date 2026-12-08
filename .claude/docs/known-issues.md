@@ -2,27 +2,23 @@
 
 Remove an item when it is fixed.
 
-## Security (highest priority)
-- **`approve-admin` has no auth: anyone can POST their email and become admin.**
-- Admin API routes `list-admins`, `list-volunteers`, `list-donators`,
-  `add-note`, `log-call`, `seed-db`, `debug-store` have **no session/role
-  check** — anyone can read donor/volunteer personal data or seed an admin.
-  Fix: share `authOptions` (export from the nextauth route or move to
-  `src/lib/auth.ts`) and check `getServerSession(authOptions)` + role `admin`.
-- `events` routes call `getServerSession()` **without authOptions**, so role
-  isn't available; any signed-in user (incl. `requested`) may pass.
+## Security
 - `manual-approve` falls back to `'dev-secret-change-in-production'` if
   `ADMIN_MANUAL_SECRET` is unset.
+- `request-admin`, `donation`, `volunteer` are public with no rate limiting.
 
 ## Config
-- `src/proxy.ts` holds the next-intl middleware, but `proxy.ts` is a Next 16
-  convention; on Next 15.3 the file must be `src/middleware.ts`, so the
-  middleware currently does **not run** (locale routes still work because
-  every link includes `/${locale}`).
+- `apple-touch-icon` points at `/images/DIBLogo.png` (no dedicated 180×180 icon).
 - `tailwind.config.ts` is ignored by Tailwind v4 (see ui-conventions.md).
 - Root metadata title is still "New Muslim Support - Bangladesh"; locale layout
   overrides it. `verification.google` is a placeholder string.
 - Magic-link email template says "Muslim Aid" branding, not DIB.
+
+## Lint
+- `npm run lint` reports 30 errors (all pre-existing code, none block the
+  build): `no-explicit-any` (15), new React Compiler rules
+  `react-hooks/set-state-in-effect` (7) and `react-hooks/immutability` (3),
+  `no-require-imports` (5, in `ToolbarPlugin.tsx` and `tailwind.config.ts`).
 
 ## Broken / odd links
 - Header "আরও দেখুন" dropdown links to `/admin/contact` (doesn't exist; public
@@ -30,9 +26,7 @@ Remove an item when it is fixed.
 - Footer and CallToAction link to `/under-development`.
 
 ## Dead code
-- `src/lib/google-sheets.ts`, `NavigationCards`, `LatestUpdates`,
-  `CallToAction`; deps `@sanity/*`, `next-sanity`, `@portabletext/react`,
-  `google-spreadsheet`, `googleapis` are unused.
+- `NavigationCards`, `LatestUpdates`, `CallToAction` components are unused.
 - `page-source.html` at repo root (saved page dump).
 - Duplicate logo files in `public/images/` and `src/lib/images/`.
 

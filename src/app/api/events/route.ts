@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
+import { getAdminEmail, requireAdmin } from '@/lib/admin-guard';
 import connectDB from '@/lib/mongoose';
 import { Event } from '@/lib/models';
 
@@ -13,11 +13,10 @@ export async function GET(req: NextRequest) {
         const page = parseInt(searchParams.get('page') || '1');
         const limit = parseInt(searchParams.get('limit') || '30');
 
-        const session = await getServerSession();
-        const isAdmin = session?.user?.email;
+        const isAdmin = await getAdminEmail();
 
-        // If not admin, only show published events
-        const filter = (!isAdmin && publishedOnly) ? { published: true } : {};
+        // Drafts are visible only to admins who explicitly ask with published=false
+        const filter = (isAdmin && !publishedOnly) ? {} : { published: true };
 
         // Get total count for pagination
         const total = await Event.countDocuments(filter);
@@ -53,14 +52,8 @@ export async function GET(req: NextRequest) {
 // POST /api/events - Create new event (admin only)
 export async function POST(req: NextRequest) {
     try {
-        const session = await getServerSession();
-
-        if (!session?.user?.email) {
-            return NextResponse.json(
-                { success: false, error: 'Unauthorized' },
-                { status: 401 }
-            );
-        }
+        const guard = await requireAdmin();
+        if (guard.error) return guard.error;
 
         await connectDB();
 
@@ -93,7 +86,7 @@ export async function POST(req: NextRequest) {
             location,
             image,
             published: published || false,
-            createdBy: session.user.email,
+            createdBy: guard.email,
             createdAt: new Date(),
             updatedAt: new Date()
         });

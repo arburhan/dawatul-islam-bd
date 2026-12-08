@@ -43,7 +43,7 @@ export default function Hero() {
         <div className="absolute bottom-32 left-1/3 w-2 h-2 bg-islamic-light/50 rounded-full animate-bounce" style={{ animationDelay: '2.5s' }}></div>
       </div>
 
-      <div className="relative container-custom py-3 lg:py-6">
+      <div className="relative container-custom py-8 lg:py-12">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center">
 
           {/* Enhanced Content */}

@@ -6,13 +6,13 @@ service organization, plus an admin panel. Deployed on Vercel.
 **Talk to the user in Bangla.** Site copy is Bangla-first.
 
 ## Stack
-Next.js 15.3 (App Router) · React 19 · TypeScript · Tailwind CSS v4 ·
+Next.js 16.5 (App Router, Turbopack) · React 19.3 · TypeScript · Tailwind CSS v4 ·
 next-intl 4 · MongoDB (mongoose + NextAuth MongoDB adapter) · NextAuth v4
 (email magic link) · Lexical editor (events) · @vercel/analytics.
 Package name is still `new-muslim-aid` (old name; leave it).
 
 ## Commands
-- `npm run dev` / `npm run build` / `npm run lint`
+- `npm run dev` / `npm run build` / `npm run lint` (lint = `eslint .`; Next 16 removed `next lint`, and `next build` no longer lints)
 - Fast type check: `npx tsc --noEmit -p .`
 - No test suite exists.
 
@@ -25,6 +25,7 @@ Package name is still `new-muslim-aid` (old name; leave it).
 | Known bugs / tech debt / dead code | [docs/known-issues.md](docs/known-issues.md) |
 
 ## Quick map
+- Auth: `src/lib/auth.ts` (authOptions), `src/lib/admin-guard.ts` (`requireAdmin()` — use on every admin API route)
 - Public pages: `src/app/[locale]/*` (locale = `bn` | `en`)
 - Home page sections: `src/components/home/*` (order set in `src/app/[locale]/page.tsx`)
 - Header / Footer: `src/components/Header.tsx`, `src/components/Footer.tsx`

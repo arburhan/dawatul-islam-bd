@@ -1,6 +1,15 @@
 # Admin panel, auth, API, DB
 
-## Auth (`src/app/api/auth/[...nextauth]/route.ts`)
+## Admin guard (use this for every admin-only route)
+`src/lib/admin-guard.ts`:
+- `requireAdmin()` → `{ email }` or `{ error }` (401 not signed in / 403 not admin).
+  Usage: `const guard = await requireAdmin(); if (guard.error) return guard.error;`
+- `getAdminEmail()` → email or null (for routes that are public but show more to admins).
+Role is checked **in the DB** each request, not from the JWT.
+`authOptions` lives in `src/lib/auth.ts` (route file only re-exports the handler;
+Next route files may not export other values).
+
+## Auth (`src/lib/auth.ts`, handler in `src/app/api/auth/[...nextauth]/route.ts`)
 - NextAuth v4, **EmailProvider** (magic link via nodemailer/Gmail SMTP),
   MongoDBAdapter, JWT sessions (30 days).
 - `signIn` callback: allowed only if an `Admin` doc with that email has role
@@ -22,19 +31,19 @@
 |---|---|---|---|
 | `donation` | POST | public donation form → Donator | none (public) |
 | `volunteer` | POST | public volunteer form → Volunteer | none (public) |
-| `events` | GET | list (`published`, `page`, `limit`); unpublished needs session | partial |
-| `events` | POST | create event | `getServerSession()` |
-| `events/[id]` | GET/PUT/DELETE | single event | session on PUT/DELETE |
-| `admin/list-admins` | GET | | **none** |
-| `admin/approve-admin` | POST | set role admin + email | **none** |
+| `events` | GET | list (`published`, `page`, `limit`); drafts only for admin + `published=false` | getAdminEmail |
+| `events` | POST | create event (`createdBy` = admin email) | requireAdmin |
+| `events/[id]` | GET/PUT/DELETE | single event; drafts hidden from non-admins | GET getAdminEmail, PUT/DELETE requireAdmin |
+| `admin/list-admins` | GET | | requireAdmin |
+| `admin/approve-admin` | POST | set role admin + send email | requireAdmin |
 | `admin/request-admin` | POST | create requested admin | public by design |
 | `admin/manual-approve` | POST | approve with `ADMIN_MANUAL_SECRET` | secret |
-| `admin/list-volunteers` | GET | | **none** |
-| `admin/list-donators?period=monthly\|yearly` | GET | | **none** |
-| `admin/add-note` | POST | Note on volunteer/donator | **none** |
-| `admin/log-call` | POST | Call log + toggle `contacted` | **none** |
-| `admin/seed-db` | POST | creates `admin@dibd.com` master admin | **none** |
-| `admin/debug-store` | GET | debug dump | **none** |
+| `admin/list-volunteers` | GET | | requireAdmin |
+| `admin/list-donators?period=monthly\|yearly` | GET | | requireAdmin |
+| `admin/add-note` | POST | Note (author = admin email, set server-side) | requireAdmin |
+| `admin/log-call` | POST | Call log + toggle `contacted` (by = admin email) | requireAdmin |
+| `admin/seed-db` | POST | creates `admin@dibd.com` master admin | only when Admin collection is empty |
+| `admin/debug-store` | GET | debug dump | requireAdmin |
 
 ## Models (`src/lib/models.ts`, mongoose)
 - **Admin**: name, email (unique), role (`requested`|`admin`), access[], requestedAt

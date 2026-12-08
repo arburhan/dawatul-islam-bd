@@ -5,6 +5,8 @@
   redirects `/` → `/bn` when `Accept-Language` contains `bn`.
 - Locale config: `src/i18n.ts` (locales `bn`, `en`; default `bn`), loaded by
   the next-intl plugin in `next.config.ts`. Messages: `src/messages/{bn,en}.json`.
+- `src/proxy.ts`: next-intl middleware (Next 16 calls middleware "proxy";
+  matcher `/` and `/(bn|en)/:path*`).
 - `src/app/layout.tsx`: root `<html>/<body>`, global metadata, `<Analytics />`.
 - `src/app/[locale]/layout.tsx`: validates locale, SEO metadata,
   fonts (Noto Sans Bengali / Inter via `next/font`), `NextIntlClientProvider`,
@@ -37,8 +39,8 @@ mongoose model (`src/lib/models.ts`) → MongoDB. Connection is cached on
 `global.__mongooseClient__` (`src/lib/mongoose.ts`). If `MONGO_URI`/`MONGODB_URI`
 is missing, list helpers return `[]` and write helpers throw.
 
-`src/lib/google-sheets.ts` exists but is not imported anywhere (legacy; the
-function named `appendDonationToSheet` in db.ts actually writes to MongoDB).
+The function named `appendDonationToSheet` in db.ts actually writes to
+MongoDB (legacy name from a removed Google Sheets integration).
 
 ## Lexical editor (events)
 `src/components/LexicalEditor.tsx` + `plugins/*` (Toolbar, Images, Video,

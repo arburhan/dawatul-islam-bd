@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/admin-guard';
 import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
@@ -21,6 +22,8 @@ async function getMongoInfo() {
 }
 
 export async function GET() {
+    const guard = await requireAdmin();
+    if (guard.error) return guard.error;
     const exists = fs.existsSync(DATA_STORE);
     let content: unknown = null;
     try {

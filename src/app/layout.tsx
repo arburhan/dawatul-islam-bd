@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "Complete guide and support for new Muslims in Bangladesh",
   icons: {
     icon: "/images/DIBLogo.ico",
-    apple: "/apple-touch-icon.png",
+    apple: "/images/DIBLogo.png",
   },
   manifest: "/manifest.json",
 };

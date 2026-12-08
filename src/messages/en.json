@@ -5,7 +5,8 @@
     "markazActivity": "Markaz Activities",
     "donator": "Become a Donor Member",
     "volunteer": "Volunteer Registration",
-    "contact": "Contact"
+    "contact": "Contact",
+    "events": "Events"
   },
   "home": {
     "heroTitle": "New Muslim Support in Bangladesh",
@@ -65,7 +66,9 @@
     "projects": "Projects",
     "markazActivity": "Markaz Activities",
     "donator": "Become a Donor Member",
-    "volunteer": "Volunteer Registration"
+    "volunteer": "Volunteer Registration",
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Service"
   },
   "whyIslam": {
     "title": "Why Islam?",
