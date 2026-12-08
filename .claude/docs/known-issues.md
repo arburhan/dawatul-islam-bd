@@ -5,7 +5,7 @@ Remove an item when it is fixed.
 ## Security
 - `manual-approve` falls back to `'dev-secret-change-in-production'` if
   `ADMIN_MANUAL_SECRET` is unset.
-- `request-admin`, `donation`, `volunteer` are public with no rate limiting.
+- `donation`, `volunteer`, `admin/invite-status` are public with no rate limiting.
 
 ## Config
 - `apple-touch-icon` points at `/images/DIBLogo.png` (no dedicated 180×180 icon).
@@ -27,8 +27,6 @@ Remove an item when it is fixed.
   globals.css), so `prose` classes do nothing.
 
 ## Broken / odd links
-- Header "আরও দেখুন" dropdown links to `/admin/contact` (doesn't exist; public
-  page is `/${locale}/contact`).
 - Footer and CallToAction link to `/under-development`.
 
 ## Dead code

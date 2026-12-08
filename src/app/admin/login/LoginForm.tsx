@@ -1,6 +1,5 @@
 "use client";
 import React, { useState, useEffect } from "react";
-import Link from "next/link";
 import { signIn, useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import toast from 'react-hot-toast';
@@ -128,10 +127,7 @@ export default function LoginForm() {
                 </form>
 
                 <p className="text-sm text-center mt-4">
-                    অ্যাকাউন্ট নেই?{' '}
-                    <Link className="text-blue-600 font-medium hover:underline" href="/admin/register">
-                        এক্সপ্রেস অ্যাক্সেস রিকোয়েস্ট করুন
-                    </Link>
+                    অ্যাকাউন্ট নেই? একজন অ্যাডমিনের কাছে আমন্ত্রণ লিংক চেয়ে নিন।
                 </p>
             </div>
         </div>

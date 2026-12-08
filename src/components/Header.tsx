@@ -49,8 +49,8 @@ export default function Header() {
 
   // Define resourcesNavigation for the dropdown menu
   const resourcesNavigation = [
-    { name: locale === 'bn' ? 'যোগাযোগ' : 'contact', href: `/admin/contact` },
-    { name: locale === 'bn' ? 'লগইন' : 'login', href: `/admin/login` }
+    { name: t('contact'), href: `/${locale}/contact` },
+    { name: locale === 'bn' ? 'লগইন' : 'Login', href: `/admin/login` }
 
   ];
 

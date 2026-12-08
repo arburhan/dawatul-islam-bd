@@ -1,11 +1,33 @@
 "use client";
-import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import toast, { Toaster } from 'react-hot-toast';
 
+// useSearchParams needs a Suspense boundary in the App Router
 export default function RegisterPage() {
+    return (
+        <Suspense fallback={null}>
+            <RegisterForm />
+        </Suspense>
+    );
+}
+
+function RegisterForm() {
     const router = useRouter();
+    const invite = useSearchParams().get('invite') || '';
+    // null = checking, true/false = result
+    const [inviteValid, setInviteValid] = useState<boolean | null>(invite ? null : false);
+
+    useEffect(() => {
+        if (!invite) return;
+        let cancelled = false;
+        fetch(`/api/admin/invite-status?token=${encodeURIComponent(invite)}`)
+            .then(r => r.json())
+            .then(d => { if (!cancelled) setInviteValid(Boolean(d.valid)); })
+            .catch(() => { if (!cancelled) setInviteValid(false); });
+        return () => { cancelled = true; };
+    }, [invite]);
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
     const [loading, setLoading] = useState(false);
@@ -31,13 +53,18 @@ export default function RegisterPage() {
             const res = await fetch('/api/admin/request-admin', {
                 method: 'POST',
                 headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ name, email })
+                body: JSON.stringify({ name, email, invite })
             });
 
             const data = await res.json();
 
             if (!res.ok) {
                 // ✅ Handle duplicate email
+                if (data.error === 'INVALID_INVITE') {
+                    setInviteValid(false);
+                    setLoading(false);
+                    return;
+                }
                 if (data.error === 'DUPLICATE_EMAIL') {
                     toast.error('এই ইমেইল ইতিমধ্যে রেজিস্ট্রেশন করেছে');
                     setLoading(false);
@@ -84,6 +111,34 @@ export default function RegisterPage() {
                     >
                         Login এ যান
                     </button>
+                </div>
+            </div>
+        );
+    }
+
+    if (inviteValid !== true) {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-50 to-emerald-50 p-6">
+                <div className="w-full max-w-md bg-white rounded-2xl shadow-lg p-8 text-center">
+                    {inviteValid === null ? (
+                        <div className="flex items-center justify-center gap-3 text-gray-600">
+                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-green-600"></div>
+                            আমন্ত্রণ লিংক যাচাই করা হচ্ছে...
+                        </div>
+                    ) : (
+                        <>
+                            <h2 className="text-2xl font-bold text-gray-800 mb-3 leading-snug">আমন্ত্রণ লিংক প্রয়োজন</h2>
+                            <p className="text-gray-600 mb-6">
+                                {invite
+                                    ? 'এই আমন্ত্রণ লিংকটি আর কার্যকর নেই। হয়তো আগে ব্যবহার হয়েছে, বাতিল করা হয়েছে বা মেয়াদ শেষ।'
+                                    : 'অ্যাডমিন হিসেবে যুক্ত হতে একজন বর্তমান অ্যাডমিনের দেওয়া আমন্ত্রণ লিংক লাগবে।'}
+                                {' '}নতুন লিংকের জন্য একজন অ্যাডমিনের সাথে যোগাযোগ করুন।
+                            </p>
+                            <Link href="/admin/login" className="inline-block w-full py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition">
+                                সাইন ইন পেজে যান
+                            </Link>
+                        </>
+                    )}
                 </div>
             </div>
         );
@@ -139,11 +194,11 @@ export default function RegisterPage() {
                 <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-700">
                     <p className="font-medium mb-2">📧 পরবর্তী ধাপ:</p>
                     <ol className="space-y-1 list-decimal list-inside">
-                        <li>এখানে রেজিস্ট্রেশন করুন</li>
+                        <li>এখানে রেজিস্ট্রেশন করুন (এই লিংক একবারই ব্যবহার করা যাবে)</li>
                         <li>লগিন পেজে ইমেইল দিয়ে সাইন ইন করুন</li>
                         <li>ইমেইলে verification link পাবেন</li>
                         <li>Link এ ক্লিক করে email verify করুন</li>
-                        <li>অ্যাডমিন approval এর জন্য অপেক্ষা করুন</li>
+                        <li>একজন অ্যাডমিন approve করলে ড্যাশবোর্ডে ঢুকতে পারবেন</li>
                     </ol>
                 </div>
 

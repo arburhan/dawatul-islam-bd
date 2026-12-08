@@ -128,12 +128,6 @@ export default function PendingPage() {
                     >
                         ← লগইনে ফিরুন
                     </Link>
-                    <Link 
-                        href="/admin/register" 
-                        className="px-6 py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition duration-200 text-center"
-                    >
-                        অন্য অ্যাকাউন্ট রেজিস্টার করুন
-                    </Link>
                 </div>
 
                 {/* Info Message */}

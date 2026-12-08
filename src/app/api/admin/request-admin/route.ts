@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { addAdminRequest, listAdmins } from '../../../../lib/db';
 import nodemailer from 'nodemailer';
+import connectDB from '@/lib/mongoose';
+import { AdminInvite } from '@/lib/models';
+import { isInviteUsable, usableInviteFilter } from '@/lib/admin-invite';
 
 // ✅ Create email transporter
 const transporter = nodemailer.createTransport({
@@ -13,28 +16,44 @@ const transporter = nodemailer.createTransport({
     }
 });
 
+const escapeHtml = (v: string) =>
+    v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+
 export async function POST(req: Request) {
     try {
         const body = await req.json();
         
+        const name = typeof body?.name === 'string' ? body.name.trim().slice(0, 100) : '';
+        const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+        const token = typeof body?.invite === 'string' ? body.invite : '';
+
         // ✅ Validation
-        if (!body?.name || !body?.email) {
+        if (!name || !email) {
             return NextResponse.json({
                 success: false,
                 message: 'নাম এবং ইমেইল প্রবেশ করুন'
             }, { status: 400 });
         }
 
-        if (!body.email.includes('@')) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             return NextResponse.json({
                 success: false,
                 message: 'বৈধ ইমেইল প্রবেশ করুন'
             }, { status: 400 });
         }
 
+        await connectDB();
+        if (!(await isInviteUsable(token))) {
+            return NextResponse.json({
+                success: false,
+                message: 'এই আমন্ত্রণ লিংকটি আর কার্যকর নেই। নতুন লিংকের জন্য একজন অ্যাডমিনের সাথে যোগাযোগ করুন।',
+                error: 'INVALID_INVITE'
+            }, { status: 403 });
+        }
+
         // ✅ Check if email already exists
         const admins = await listAdmins();
-        const existingAdmin = admins.find(a => a.email.toLowerCase() === body.email.toLowerCase());
+        const existingAdmin = admins.find(a => a.email.toLowerCase() === email);
 
         if (existingAdmin) {
             return NextResponse.json({
@@ -44,8 +63,29 @@ export async function POST(req: Request) {
             }, { status: 409 });
         }
 
-        // ✅ Add new admin request
-        await addAdminRequest({ name: body.name, email: body.email });
+        // ✅ Registration is invite-only: consume the one-time link atomically
+        // (a second submit with the same link finds no usable invite).
+        const invite = await AdminInvite.findOneAndUpdate(
+            usableInviteFilter(token),
+            { $set: { usedAt: new Date(), usedByEmail: email } },
+            { new: true }
+        ) as { _id: unknown; createdBy?: string } | null;
+        if (!invite) {
+            return NextResponse.json({
+                success: false,
+                message: 'এই আমন্ত্রণ লিংকটি আর কার্যকর নেই। নতুন লিংকের জন্য একজন অ্যাডমিনের সাথে যোগাযোগ করুন।',
+                error: 'INVALID_INVITE'
+            }, { status: 403 });
+        }
+
+        // ✅ Add new admin request (role "requested" — an admin must approve it)
+        try {
+            await addAdminRequest({ name, email, invitedBy: invite.createdBy });
+        } catch (err) {
+            // Give the link back if the account could not be created
+            await AdminInvite.updateOne({ _id: invite._id }, { $unset: { usedAt: 1, usedByEmail: 1 } });
+            throw err;
+        }
         
         // ✅ Send confirmation email with NextAuth verification flow
         try {
@@ -79,7 +119,7 @@ export async function POST(req: Request) {
                         <h1>🎉 স্বাগতম!</h1>
                     </div>
                     <div class="content">
-                        <p>আপনাকে স্বাগতম, <strong>${body.name}</strong></p>
+                        <p>আপনাকে স্বাগতম, <strong>${escapeHtml(name)}</strong></p>
                         <p>আপনার এডমিন অ্যাকাউন্ট রেজিস্ট্রেশন অনুরোধ সফলভাবে গৃহীত হয়েছে।</p>
                         
                         <div class="info-box">
@@ -115,14 +155,14 @@ export async function POST(req: Request) {
             </html>
             `;
 
-            console.log('📧 Sending registration confirmation email to:', body.email);
+            console.log('📧 Sending registration confirmation email to:', email);
             await transporter.sendMail({
                 from: process.env.EMAIL_FROM,
-                to: body.email,
+                to: email,
                 subject: '✅ Muslim Aid Admin রেজিস্ট্রেশন সফল!',
                 html: emailHtml,
             });
-            console.log('✅ Registration confirmation email sent successfully to:', body.email);
+            console.log('✅ Registration confirmation email sent successfully to:', email);
         } catch (emailError) {
             console.error('⚠️ Warning: Failed to send confirmation email:', emailError);
             // Continue anyway - admin is registered even if email fails

@@ -7,6 +7,7 @@ import { Toaster } from 'react-hot-toast';
 import AdminSidebar from "../components/AdminSidebar";
 import RequestedAdmin from "../components/RequestedAdmin";
 import OtherAdmin from "../components/OtherAdmin";
+import AdminInvites from "../components/AdminInvites";
 import VolunteersTable from "../components/VolunteersTable";
 import DonatorsTable from "../components/DonatorsTable";
 import EventsManager from "../components/EventsManager";
@@ -99,6 +100,7 @@ export default function DashboardPage() {
                 <section className="lg:col-span-3 bg-white rounded-2xl p-6 shadow">
                     {section === "requested" && <RequestedAdmin />}
                     {section === "other" && <OtherAdmin />}
+                    {section === "invites" && <AdminInvites />}
                     {section === "events" && <EventsManager />}
                     {section === "volunteers" && <VolunteersTable />}
                     {section === "monthly" && <DonatorsTable period="monthly" />}

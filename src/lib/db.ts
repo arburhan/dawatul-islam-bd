@@ -1,10 +1,10 @@
 import connectMongoose from './mongoose';
 import { Admin, Volunteer, Donator, Note, Call } from './models';
 
-export async function addAdminRequest(admin: { name: string; email: string }) {
+export async function addAdminRequest(admin: { name: string; email: string; invitedBy?: string }) {
     const conn = await connectMongoose();
     if (!conn) throw new Error('MONGO_URI not configured');
-    await Admin.create({ name: admin.name, email: admin.email, role: 'requested', access: [], requestedAt: new Date() });
+    await Admin.create({ name: admin.name, email: admin.email, role: 'requested', access: [], requestedAt: new Date(), invitedBy: admin.invitedBy });
     return { success: true };
 }
 
@@ -12,7 +12,7 @@ export async function listAdmins() {
     const conn = await connectMongoose();
     if (!conn) return [];
     const rows = await Admin.find().lean();
-    return rows.map(r => ({ name: r.name || '', email: r.email || '', role: r.role || '', access: r.access || [] }));
+    return rows.map(r => ({ name: r.name || '', email: r.email || '', role: r.role || '', access: r.access || [], invitedBy: r.invitedBy || '' }));
 }
 
 export async function approveAdmin(email: string, access: string[] = []) {

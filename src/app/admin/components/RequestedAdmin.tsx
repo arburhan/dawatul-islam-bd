@@ -1,8 +1,8 @@
 "use client";
 import React, { useEffect, useState } from "react";
 
-type ReqAdmin = { name: string; email: string; role?: string; access?: string[] };
-type Admin = { name: string; email: string; password?: string; role?: string; access?: string[] };
+type ReqAdmin = { name: string; email: string; role?: string; access?: string[]; invitedBy?: string };
+type Admin = { name: string; email: string; password?: string; role?: string; access?: string[]; invitedBy?: string };
 
 const RequestedAdmin: React.FC = () => {
     const [requested, setRequested] = useState<ReqAdmin[]>([]);
@@ -70,6 +70,7 @@ const RequestedAdmin: React.FC = () => {
                         <div>
                             <div className="font-semibold">{r.name}</div>
                             <div className="text-sm text-gray-500">{r.email}</div>
+                            {r.invitedBy && <div className="text-xs text-gray-400 mt-1">Invited by {r.invitedBy}</div>}
                         </div>
                         <div className="flex items-center gap-2">
                             <select onChange={(e) => grantAccess(r.email, e.target.value)} className="p-2 border rounded">

@@ -18,11 +18,17 @@ Next route files may not export other values).
 - Pages: signIn `/admin/login`, verifyRequest `/admin/verify-email`.
 - Dashboard (`admin/dashboard/page.tsx`, client) redirects: unauthenticated →
   `/admin/login`; role `requested` → `/admin/pending`.
-- Admin flow: `/admin/register` → POST `/api/admin/request-admin` (creates
-  `requested` admin) → existing admin approves in dashboard → login by email link.
+- Admin flow (**invite-only**): an admin creates a one-time link in Dashboard →
+  Invite Links (`/admin/register?invite=<token>`, valid 7 days) → the new person
+  fills `/admin/register` → POST `/api/admin/request-admin` atomically marks the
+  invite used and creates a `requested` admin (`invitedBy` = link creator) →
+  an existing admin approves under Requested Admin → login by email link.
+  Without a usable invite, request-admin returns 403 `INVALID_INVITE`.
+  Invite helpers: `src/lib/admin-invite.ts` (DB stores only a SHA-256 hash of
+  the token, so a link can be copied only right after it's created).
 
 ## Dashboard sections (`AdminSidebar` keys → component)
-`requested` → RequestedAdmin · `other` → OtherAdmin · `events` → EventsManager
+`requested` → RequestedAdmin · `other` → OtherAdmin · `invites` → AdminInvites · `events` → EventsManager
 (+ EventForm with LexicalEditor) · `volunteers` → VolunteersTable ·
 `monthly` / `yearly` → DonatorsTable(period).
 
@@ -36,7 +42,9 @@ Next route files may not export other values).
 | `events/[id]` | GET/PUT/DELETE | single event; drafts hidden from non-admins | GET getAdminEmail, PUT/DELETE requireAdmin |
 | `admin/list-admins` | GET | | requireAdmin |
 | `admin/approve-admin` | POST | set role admin + send email | requireAdmin |
-| `admin/request-admin` | POST | create requested admin | public by design |
+| `admin/request-admin` | POST | create requested admin; needs `invite` token, consumes it | valid invite |
+| `admin/invites` | GET/POST/DELETE | list / create one-time link (returns raw token once) / revoke `?id=` | requireAdmin |
+| `admin/invite-status?token=` | GET | `{ valid }` for the register page | public |
 | `admin/manual-approve` | POST | approve with `ADMIN_MANUAL_SECRET` | secret |
 | `admin/list-volunteers` | GET | | requireAdmin |
 | `admin/list-donators?period=monthly\|yearly` | GET | | requireAdmin |
@@ -46,7 +54,9 @@ Next route files may not export other values).
 | `admin/debug-store` | GET | debug dump | requireAdmin |
 
 ## Models (`src/lib/models.ts`, mongoose)
-- **Admin**: name, email (unique), role (`requested`|`admin`), access[], requestedAt
+- **Admin**: name, email (unique), role (`requested`|`admin`), access[], requestedAt, invitedBy
+- **AdminInvite**: tokenHash (unique), note, createdBy, createdAt, expiresAt,
+  usedAt, usedByEmail, revokedAt
 - **Volunteer**: name, email, phone, contacted, age, location, profession,
   skills, availability, experience, references, message, submittedAt
 - **Donator**: name, address, mobile, contacted, donationType (contains

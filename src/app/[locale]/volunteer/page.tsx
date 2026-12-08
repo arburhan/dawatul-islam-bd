@@ -1,6 +1,6 @@
 'use client'
 import { useLocale } from 'next-intl';
-import { useState } from 'react';
+import { useState, type ComponentType, type SVGProps } from 'react';
 import {
     UserIcon,
     EnvelopeIcon,
@@ -8,7 +8,15 @@ import {
     ChatBubbleLeftRightIcon,
     CheckCircleIcon,
     ExclamationCircleIcon,
-    HeartIcon
+    HeartIcon,
+    CakeIcon,
+    MapPinIcon,
+    BriefcaseIcon,
+    SparklesIcon,
+    ClockIcon,
+    AcademicCapIcon,
+    UserGroupIcon,
+    LockClosedIcon,
 } from '@heroicons/react/24/outline';
 import toast, { Toaster } from 'react-hot-toast';
 
@@ -26,7 +34,6 @@ interface FormData {
     message: string;
 }
 
-
 interface FormErrors {
     name?: string;
     email?: string;
@@ -39,21 +46,99 @@ interface FormErrors {
     experience?: string;
 }
 
+const EMPTY_FORM: FormData = {
+    name: '',
+    email: '',
+    phone: '',
+    age: '',
+    location: '',
+    profession: '',
+    skills: '',
+    availability: '',
+    experience: '',
+    references: '',
+    message: '',
+};
+
+type Icon = ComponentType<SVGProps<SVGSVGElement>>;
+
+interface FieldProps {
+    name: keyof FormData;
+    label: string;
+    placeholder: string;
+    icon?: Icon;
+    type?: string;
+    required?: boolean;
+    multiline?: number; // textarea rows
+    wide?: boolean; // span both columns
+    value: string | number;
+    error?: string;
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
+}
+
+function Field({ name, label, placeholder, icon: IconCmp, type = 'text', required = true, multiline, wide, value, error, onChange }: FieldProps) {
+    const base = `w-full ${IconCmp ? 'pl-11' : 'pl-4'} pr-10 py-3 border rounded-xl text-gray-900 placeholder-gray-400 bg-white transition focus:outline-none focus:ring-4 ${error
+        ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
+        : 'border-gray-300 focus:border-green-600 focus:ring-green-100'
+        }`;
+    return (
+        <div className={wide ? 'md:col-span-2' : undefined}>
+            <label className="block text-sm font-semibold text-gray-700 mb-2" htmlFor={name}>
+                {label}
+                {required && <span className="text-red-500 ml-1">*</span>}
+            </label>
+            <div className="relative">
+                {multiline ? (
+                    <textarea
+                        id={name}
+                        name={name}
+                        value={value}
+                        onChange={onChange}
+                        rows={multiline}
+                        placeholder={placeholder}
+                        aria-invalid={Boolean(error)}
+                        className={`${base} resize-y`}
+                    />
+                ) : (
+                    <input
+                        type={type}
+                        id={name}
+                        name={name}
+                        value={value}
+                        onChange={onChange}
+                        placeholder={placeholder}
+                        aria-invalid={Boolean(error)}
+                        {...(type === 'number' ? { min: 10 } : {})}
+                        className={base}
+                    />
+                )}
+                {IconCmp && (
+                    <IconCmp className={`absolute left-4 ${multiline ? 'top-3.5' : 'top-1/2 -translate-y-1/2'} w-5 h-5 text-gray-400 pointer-events-none`} />
+                )}
+                {error && (
+                    <ExclamationCircleIcon className={`absolute right-3 ${multiline ? 'top-3.5' : 'top-1/2 -translate-y-1/2'} w-5 h-5 text-red-500 pointer-events-none`} />
+                )}
+            </div>
+            {error && <p className="text-red-600 text-sm mt-1.5">{error}</p>}
+        </div>
+    );
+}
+
+function SectionTitle({ step, title }: { step: string; title: string }) {
+    return (
+        <div className="flex items-center gap-3 mb-5">
+            <span className="w-8 h-8 rounded-full bg-green-100 text-green-700 text-sm font-bold flex items-center justify-center shrink-0">
+                {step}
+            </span>
+            <h3 className="text-lg font-semibold text-gray-900 leading-snug">{title}</h3>
+        </div>
+    );
+}
+
 export default function VolunteerPage() {
     const locale = useLocale();
-    const [form, setForm] = useState<FormData>({
-        name: '',
-        email: '',
-        phone: '',
-        age: '',
-        location: '',
-        profession: '',
-        skills: '',
-        availability: '',
-        experience: '',
-        references: '',
-        message: '',
-    });
+    const t = (en: string, bn: string) => (locale === 'bn' ? bn : en);
+    const [form, setForm] = useState<FormData>(EMPTY_FORM);
     const [errors, setErrors] = useState<FormErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isSubmitted, setIsSubmitted] = useState(false);
@@ -62,46 +147,31 @@ export default function VolunteerPage() {
         const newErrors: FormErrors = {};
 
         if (!form.name.trim()) {
-            newErrors.name = locale === 'bn' ? 'নাম আবশ্যক' : 'Name is required';
+            newErrors.name = t('Name is required', 'নাম আবশ্যক');
         } else if (form.name.trim().length < 2) {
-            newErrors.name = locale === 'bn' ? 'নাম কমপক্ষে ২ অক্ষরের হতে হবে' : 'Name must be at least 2 characters';
+            newErrors.name = t('Name must be at least 2 characters', 'নাম কমপক্ষে ২ অক্ষরের হতে হবে');
         }
 
         if (!form.email.trim()) {
-            newErrors.email = locale === 'bn' ? 'ইমেইল আবশ্যক' : 'Email is required';
+            newErrors.email = t('Email is required', 'ইমেইল আবশ্যক');
         } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-            newErrors.email = locale === 'bn' ? 'বৈধ ইমেইল ঠিকানা প্রয়োজন' : 'Valid email address required';
+            newErrors.email = t('Valid email address required', 'বৈধ ইমেইল ঠিকানা প্রয়োজন');
         }
 
         if (!form.phone.trim()) {
-            newErrors.phone = locale === 'bn' ? 'ফোন নম্বর আবশ্যক' : 'Phone number is required';
+            newErrors.phone = t('Phone number is required', 'ফোন নম্বর আবশ্যক');
         } else if (!/^[\+]?[0-9\-\(\)\s]{8,}$/.test(form.phone)) {
-            newErrors.phone = locale === 'bn' ? 'বৈধ ফোন নম্বর প্রয়োজন' : 'Valid phone number required';
+            newErrors.phone = t('Valid phone number required', 'বৈধ ফোন নম্বর প্রয়োজন');
         }
 
         if (!form.age || Number(form.age) < 10) {
-            newErrors.age = locale === 'bn' ? 'বয়স আবশ্যক' : 'Age is required';
+            newErrors.age = t('Age is required', 'বয়স আবশ্যক');
         }
-
-        if (!form.location.trim()) {
-            newErrors.location = locale === 'bn' ? 'ঠিকানা আবশ্যক' : 'Location is required';
-        }
-
-        if (!form.profession.trim()) {
-            newErrors.profession = locale === 'bn' ? 'পেশা আবশ্যক' : 'Profession is required';
-        }
-
-        if (!form.skills.trim()) {
-            newErrors.skills = locale === 'bn' ? 'দক্ষতা আবশ্যক' : 'Skills are required';
-        }
-
-        if (!form.availability.trim()) {
-            newErrors.availability = locale === 'bn' ? 'উপলব্ধতা আবশ্যক' : 'Availability is required';
-        }
-
-        if (!form.experience.trim()) {
-            newErrors.experience = locale === 'bn' ? 'অভিজ্ঞতা আবশ্যক' : 'Experience is required';
-        }
+        if (!form.location.trim()) newErrors.location = t('Location is required', 'ঠিকানা আবশ্যক');
+        if (!form.profession.trim()) newErrors.profession = t('Profession is required', 'পেশা আবশ্যক');
+        if (!form.skills.trim()) newErrors.skills = t('Skills are required', 'দক্ষতা আবশ্যক');
+        if (!form.availability.trim()) newErrors.availability = t('Availability is required', 'উপলব্ধতা আবশ্যক');
+        if (!form.experience.trim()) newErrors.experience = t('Experience is required', 'অভিজ্ঞতা আবশ্যক');
 
         return newErrors;
     };
@@ -121,6 +191,8 @@ export default function VolunteerPage() {
         const newErrors = validateForm();
         if (Object.keys(newErrors).length > 0) {
             setErrors(newErrors);
+            // Bring the first invalid field into view
+            document.getElementById(Object.keys(newErrors)[0])?.focus();
             return;
         }
 
@@ -136,463 +208,154 @@ export default function VolunteerPage() {
                     submittedAt: new Date().toISOString()
                 })
             });
-            const result = await res.json();
-            if (result.success) {
-                toast.success(locale === 'bn' ? '🎉 জাযাকাল্লাহ খাইর! আপনার তথ্য সফলভাবে সংরক্ষিত হয়েছে!' :
-                    '🎉 Jajakallah khair! Your data has been saved successfully!');
+            const result = await res.json().catch(() => ({}));
+            if (!res.ok || !result.success) {
+                throw new Error(result.error || 'submit failed');
             }
-            await new Promise(resolve => setTimeout(resolve, 2000));
+            toast.success(t('Jazakallah khair! Your data has been saved successfully!', 'জাযাকাল্লাহ খাইর! আপনার তথ্য সফলভাবে সংরক্ষিত হয়েছে!'));
             setIsSubmitted(true);
-            setForm({
-                name: '',
-                email: '',
-                phone: '',
-                age: '',
-                location: '',
-                profession: '',
-                skills: '',
-                availability: '',
-                experience: '',
-                references: '',
-                message: '',
-            });
+            setForm(EMPTY_FORM);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         } catch {
-            toast.error(locale === 'bn' ? 'ত্রুটি ঘটেছে। দয়া করে আবার চেষ্টা করুন।' : 'An error occurred. Please try again.');
+            toast.error(t('An error occurred. Please try again.', 'ত্রুটি ঘটেছে। দয়া করে আবার চেষ্টা করুন।'));
         } finally {
             setIsSubmitting(false);
         }
     };
 
+    const field = (name: keyof FormData & keyof FormErrors | 'references' | 'message') => ({
+        name,
+        value: form[name] ?? '',
+        error: errors[name as keyof FormErrors],
+        onChange: handleChange,
+    });
+
     if (isSubmitted) {
-        // ensure this runs only in the browser and after render — schedule via setTimeout
-        if (typeof window !== 'undefined') {
-            setTimeout(() => {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            }, 50);
-        }
-
         return (
-            <div className="min-h-screen bg-gradient-to-br from-green-50 to-emerald-100 py-16 px-4">
-                <div className="max-w-2xl mx-auto">
-                    <div className="bg-white rounded-2xl shadow-xl p-12 text-center flex flex-col items-center gap-4">
-                        <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center">
-                            <CheckCircleIcon className="w-10 h-10 text-green-600" />
-                        </div>
-
-                        <h1 className="text-3xl font-bold text-gray-900 mb-0">
-                            {locale === 'bn' ? 'ধন্যবাদ!' : 'Thank You!'}
-                        </h1>
-
-                        <p className="text-lg text-gray-600 max-w-prose">
-                            {locale === 'bn'
-                                ? 'আপনার নিবন্ধন সফল হয়েছে। আমরা শীঘ্রই আপনার সাথে যোগাযোগ করব।'
-                                : 'Your registration was successful. We will contact you soon.'}
-                        </p>
-
-                        <button
-                            onClick={() => setIsSubmitted(false)}
-                            className="bg-green-600 text-white px-8 py-3 rounded-xl font-semibold hover:bg-green-700 transition-colors duration-300 cursor-pointer"
-                        >
-                            {locale === 'bn' ? 'আরেকটি নিবন্ধন' : 'Register Another'}
-                        </button>
+            <section className="bg-gray-50 py-12 lg:py-16 px-4">
+                <Toaster position="top-center" />
+                <div className="max-w-xl mx-auto bg-white rounded-2xl border border-gray-200 shadow-sm p-8 lg:p-12 text-center flex flex-col items-center gap-4">
+                    <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center">
+                        <CheckCircleIcon className="w-10 h-10 text-green-600" />
                     </div>
+                    <h1 className="text-3xl font-bold text-gray-900 leading-tight">
+                        {t('Thank You!', 'ধন্যবাদ!')}
+                    </h1>
+                    <p className="text-lg text-gray-600">
+                        {t('Your registration was successful. We will contact you soon.', 'আপনার নিবন্ধন সফল হয়েছে। আমরা শীঘ্রই আপনার সাথে যোগাযোগ করব।')}
+                    </p>
+                    <button
+                        onClick={() => setIsSubmitted(false)}
+                        className="bg-green-700 text-white px-8 py-3 rounded-xl font-semibold hover:bg-green-800 transition cursor-pointer"
+                    >
+                        {t('Register Another', 'আরেকটি নিবন্ধন')}
+                    </button>
                 </div>
-            </div>
+            </section>
         );
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 py-16 px-4 mx-auto">
-            <Toaster
-                position="top-center"
-                reverseOrder={false}
-            />
-            <div className="max-w-4xl mx-auto text-center">
-                {/* Header Section */}
-                <div className="text-center mb-12"></div>
-                <div className="w-16 h-16 bg-gradient-to-r from-blue-600 to-purple-600 rounded-2xl flex items-center justify-center mx-auto mb-6">
-                    <HeartIcon className="w-8 h-8 text-white" />
-                </div>
-                <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-4">
-                    {locale === 'bn' ? 'স্বেচ্ছাসেবক নিবন্ধন' : 'Volunteer Registration'}
-                </h1>
-                <p className="text-xl text-gray-600 max-w-2xl mx-auto leading-relaxed">
-                    {locale === 'bn'
-                        ? 'আমাদের সাথে যুক্ত হোন এবং সমাজের কল্যাণে অবদান রাখুন। আপনার ছোট প্রচেষ্টা বড় পরিবর্তন আনতে পারে।'
-                        : 'Join us and contribute to the welfare of society. Your small effort can bring big changes.'}
-                </p>
-            </div>
+        <div className="bg-gray-50">
+            <Toaster position="top-center" reverseOrder={false} />
 
-            {/* Form Section */}
-            <div className="bg-white rounded-3xl shadow-2xl overflow-hidden mx-4 md:mx-16">
-                <div className="bg-gradient-to-r from-blue-600 to-purple-600 p-8">
-                    <h2 className="text-2xl font-bold text-white text-center">
-                        {locale === 'bn' ? 'নিবন্ধন ফর্ম' : 'Registration Form'}
-                    </h2>
-                </div>
-                <form onSubmit={handleSubmit} className="p-8 md:p-12 space-y-8">
-                    {/* Grid for two-column layout (all fields except message) */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        {/* Name Field */}
-                        <div className="space-y-2">
-                            <label className="flex items-center text-sm font-semibold text-gray-700 mb-3" htmlFor="name">
-                                <UserIcon className="w-5 h-5 mr-2 text-blue-600" />
-                                {locale === 'bn' ? 'পূর্ণ নাম' : 'Full Name'}
-                                <span className="text-red-500 ml-1">*</span>
-                            </label>
-                            <div className="relative">
-                                <input
-                                    type="text"
-                                    id="name"
-                                    name="name"
-                                    value={form.name}
-                                    onChange={handleChange}
-                                    placeholder={locale === 'bn' ? 'আপনার পূর্ণ নাম লিখুন' : 'Enter your full name'}
-                                    className={`w-full pl-12 pr-4 py-4 border-2 rounded-xl text-gray-900 placeholder-gray-500 transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-blue-100 ${errors.name
-                                        ? 'border-red-300 focus:border-red-500'
-                                        : 'border-gray-200 focus:border-blue-500'
-                                        }`}
-                                />
-                                <UserIcon className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                {errors.name && (
-                                    <ExclamationCircleIcon className="absolute right-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-red-500" />
-                                )}
-                            </div>
-                            {errors.name && (
-                                <p className="text-red-500 text-sm flex items-center mt-2">
-                                    <ExclamationCircleIcon className="w-4 h-4 mr-1" />
-                                    {errors.name}
-                                </p>
+            {/* Hero */}
+            <section className="bg-gradient-to-br from-green-800 via-green-700 to-emerald-600 text-white">
+                <div className="container-custom py-6 lg:py-8">
+                    <div className="max-w-3xl">
+                        <h1 className="flex items-center gap-3 text-3xl lg:text-4xl font-bold leading-tight mb-2">
+                            <span className="w-10 h-10 bg-white/15 rounded-xl flex items-center justify-center shrink-0">
+                                <HeartIcon className="w-6 h-6 text-white" />
+                            </span>
+                            {t('Volunteer Registration', 'স্বেচ্ছাসেবক নিবন্ধন')}
+                        </h1>
+                        <p className="text-base lg:text-lg text-green-50 leading-relaxed">
+                            {t(
+                                'Join us and contribute to the welfare of society. Your small effort can bring big changes.',
+                                'আমাদের সাথে যুক্ত হোন এবং সমাজের কল্যাণে অবদান রাখুন। আপনার ছোট প্রচেষ্টা বড় পরিবর্তন আনতে পারে।'
                             )}
-                        </div>
-
-                        {/* Email Field */}
-                        <div className="space-y-2">
-                            <label className="flex items-center text-sm font-semibold text-gray-700 mb-3" htmlFor="email">
-                                <EnvelopeIcon className="w-5 h-5 mr-2 text-blue-600" />
-                                {locale === 'bn' ? 'ইমেইল ঠিকানা' : 'Email Address'}
-                                <span className="text-red-500 ml-1">*</span>
-                            </label>
-                            <div className="relative">
-                                <input
-                                    type="email"
-                                    id="email"
-                                    name="email"
-                                    value={form.email}
-                                    onChange={handleChange}
-                                    placeholder={locale === 'bn' ? 'আপনার ইমেইল ঠিকানা' : 'Enter your email address'}
-                                    className={`w-full pl-12 pr-4 py-4 border-2 rounded-xl text-gray-900 placeholder-gray-500 transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-blue-100 ${errors.email
-                                        ? 'border-red-300 focus:border-red-500'
-                                        : 'border-gray-200 focus:border-blue-500'
-                                        }`}
-                                />
-                                <EnvelopeIcon className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                {errors.email && (
-                                    <ExclamationCircleIcon className="absolute right-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-red-500" />
-                                )}
-                            </div>
-                            {errors.email && (
-                                <p className="text-red-500 text-sm flex items-center mt-2">
-                                    <ExclamationCircleIcon className="w-4 h-4 mr-1" />
-                                    {errors.email}
-                                </p>
-                            )}
-                        </div>
-
-                        {/* Phone Field */}
-                        <div className="space-y-2">
-                            <label className="flex items-center text-sm font-semibold text-gray-700 mb-3" htmlFor="phone">
-                                <PhoneIcon className="w-5 h-5 mr-2 text-blue-600" />
-                                {locale === 'bn' ? 'ফোন নম্বর' : 'Phone Number'}
-                                <span className="text-red-500 ml-1">*</span>
-                            </label>
-                            <div className="relative">
-                                <input
-                                    type="tel"
-                                    id="phone"
-                                    name="phone"
-                                    value={form.phone}
-                                    onChange={handleChange}
-                                    placeholder={locale === 'bn' ? 'আপনার ফোন নম্বর' : 'Enter your phone number'}
-                                    className={`w-full pl-12 pr-4 py-4 border-2 rounded-xl text-gray-900 placeholder-gray-500 transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-blue-100 ${errors.phone
-                                        ? 'border-red-300 focus:border-red-500'
-                                        : 'border-gray-200 focus:border-blue-500'
-                                        }`}
-                                />
-                                <PhoneIcon className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                {errors.phone && (
-                                    <ExclamationCircleIcon className="absolute right-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-red-500" />
-                                )}
-                            </div>
-                            {errors.phone && (
-                                <p className="text-red-500 text-sm flex items-center mt-2">
-                                    <ExclamationCircleIcon className="w-4 h-4 mr-1" />
-                                    {errors.phone}
-                                </p>
-                            )}
-                        </div>
-
-                        {/* Age Field */}
-                        <div className="space-y-2">
-                            <label className="flex items-center text-sm font-semibold text-gray-700 mb-3" htmlFor="age">
-                                {locale === 'bn' ? 'বয়স' : 'Age'}
-                                <span className="text-red-500 ml-1">*</span>
-                            </label>
-                            <div className="relative">
-                                <input
-                                    type="number"
-                                    id="age"
-                                    name="age"
-                                    min={10}
-                                    value={form.age}
-                                    onChange={handleChange}
-                                    placeholder={locale === 'bn' ? 'আপনার বয়স' : 'Your age'}
-                                    className={`w-full pl-4 pr-4 py-4 border-2 rounded-xl text-gray-900 placeholder-gray-500 transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-blue-100 ${errors.age
-                                        ? 'border-red-300 focus:border-red-500'
-                                        : 'border-gray-200 focus:border-blue-500'
-                                        }`}
-                                />
-                                {errors.age && (
-                                    <ExclamationCircleIcon className="absolute right-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-red-500" />
-                                )}
-                            </div>
-                            {errors.age && (
-                                <p className="text-red-500 text-sm flex items-center mt-2">
-                                    <ExclamationCircleIcon className="w-4 h-4 mr-1" />
-                                    {errors.age}
-                                </p>
-                            )}
-                        </div>
-
-                        {/* Location Field */}
-                        <div className="space-y-2">
-                            <label className="flex items-center text-sm font-semibold text-gray-700 mb-3" htmlFor="location">
-                                {locale === 'bn' ? 'ঠিকানা' : 'Location'}
-                                <span className="text-red-500 ml-1">*</span>
-                            </label>
-                            <div className="relative">
-                                <input
-                                    type="text"
-                                    id="location"
-                                    name="location"
-                                    value={form.location}
-                                    onChange={handleChange}
-                                    placeholder={locale === 'bn' ? 'আপনার ঠিকানা' : 'Your location'}
-                                    className={`w-full pl-4 pr-4 py-4 border-2 rounded-xl text-gray-900 placeholder-gray-500 transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-blue-100 ${errors.location
-                                        ? 'border-red-300 focus:border-red-500'
-                                        : 'border-gray-200 focus:border-blue-500'
-                                        }`}
-                                />
-                                {errors.location && (
-                                    <ExclamationCircleIcon className="absolute right-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-red-500" />
-                                )}
-                            </div>
-                            {errors.location && (
-                                <p className="text-red-500 text-sm flex items-center mt-2">
-                                    <ExclamationCircleIcon className="w-4 h-4 mr-1" />
-                                    {errors.location}
-                                </p>
-                            )}
-                        </div>
-
-                        {/* Profession Field */}
-                        <div className="space-y-2">
-                            <label className="flex items-center text-sm font-semibold text-gray-700 mb-3" htmlFor="profession">
-                                {locale === 'bn' ? 'পেশা' : 'Profession'}
-                                <span className="text-red-500 ml-1">*</span>
-                            </label>
-                            <div className="relative">
-                                <input
-                                    type="text"
-                                    id="profession"
-                                    name="profession"
-                                    value={form.profession}
-                                    onChange={handleChange}
-                                    placeholder={locale === 'bn' ? 'আপনার পেশা' : 'Your profession'}
-                                    className={`w-full pl-4 pr-4 py-4 border-2 rounded-xl text-gray-900 placeholder-gray-500 transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-blue-100 ${errors.profession
-                                        ? 'border-red-300 focus:border-red-500'
-                                        : 'border-gray-200 focus:border-blue-500'
-                                        }`}
-                                />
-                                {errors.profession && (
-                                    <ExclamationCircleIcon className="absolute right-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-red-500" />
-                                )}
-                            </div>
-                            {errors.profession && (
-                                <p className="text-red-500 text-sm flex items-center mt-2">
-                                    <ExclamationCircleIcon className="w-4 h-4 mr-1" />
-                                    {errors.profession}
-                                </p>
-                            )}
-                        </div>
-
-                        {/* Skills Field */}
-                        <div className="space-y-2">
-                            <label className="flex items-center text-sm font-semibold text-gray-700 mb-3" htmlFor="skills">
-                                {locale === 'bn' ? 'দক্ষতা' : 'Skills'}
-                                <span className="text-red-500 ml-1">*</span>
-                            </label>
-                            <div className="relative">
-                                <input
-                                    type="text"
-                                    id="skills"
-                                    name="skills"
-                                    value={form.skills}
-                                    onChange={handleChange}
-                                    placeholder={locale === 'bn' ? 'আপনার দক্ষতা' : 'Your skills'}
-                                    className={`w-full pl-4 pr-4 py-4 border-2 rounded-xl text-gray-900 placeholder-gray-500 transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-blue-100 ${errors.skills
-                                        ? 'border-red-300 focus:border-red-500'
-                                        : 'border-gray-200 focus:border-blue-500'
-                                        }`}
-                                />
-                                {errors.skills && (
-                                    <ExclamationCircleIcon className="absolute right-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-red-500" />
-                                )}
-                            </div>
-                            {errors.skills && (
-                                <p className="text-red-500 text-sm flex items-center mt-2">
-                                    <ExclamationCircleIcon className="w-4 h-4 mr-1" />
-                                    {errors.skills}
-                                </p>
-                            )}
-                        </div>
-
-                        {/* Availability Field */}
-                        <div className="space-y-2">
-                            <label className="flex items-center text-sm font-semibold text-gray-700 mb-3" htmlFor="availability">
-                                {locale === 'bn' ? 'উপলব্ধতা' : 'Availability'}
-                                <span className="text-red-500 ml-1">*</span>
-                            </label>
-                            <div className="relative">
-                                <input
-                                    type="text"
-                                    id="availability"
-                                    name="availability"
-                                    value={form.availability}
-                                    onChange={handleChange}
-                                    placeholder={locale === 'bn' ? 'কখন সময় দিতে পারবেন' : 'When are you available?'}
-                                    className={`w-full pl-4 pr-4 py-4 border-2 rounded-xl text-gray-900 placeholder-gray-500 transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-blue-100 ${errors.availability
-                                        ? 'border-red-300 focus:border-red-500'
-                                        : 'border-gray-200 focus:border-blue-500'
-                                        }`}
-                                />
-                                {errors.availability && (
-                                    <ExclamationCircleIcon className="absolute right-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-red-500" />
-                                )}
-                            </div>
-                            {errors.availability && (
-                                <p className="text-red-500 text-sm flex items-center mt-2">
-                                    <ExclamationCircleIcon className="w-4 h-4 mr-1" />
-                                    {errors.availability}
-                                </p>
-                            )}
-                        </div>
-
-                        {/* Experience Field (span full width) */}
-                        <div className="space-y-2 md:col-span-2">
-                            <label className="flex items-center text-sm font-semibold text-gray-700 mb-3" htmlFor="experience">
-                                {locale === 'bn' ? 'অভিজ্ঞতা' : 'Experience'}
-                                <span className="text-red-500 ml-1">*</span>
-                            </label>
-                            <div className="relative">
-                                <textarea
-                                    id="experience"
-                                    name="experience"
-                                    value={form.experience}
-                                    onChange={handleChange}
-                                    rows={3}
-                                    placeholder={locale === 'bn' ? 'আপনার পূর্বের অভিজ্ঞতা' : 'Your previous experience'}
-                                    className={`w-full pl-4 pr-4 py-4 border-2 rounded-xl text-gray-900 placeholder-gray-500 transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-blue-100 ${errors.experience
-                                        ? 'border-red-300 focus:border-red-500'
-                                        : 'border-gray-200 focus:border-blue-500'
-                                        }`}
-                                />
-                                {errors.experience && (
-                                    <ExclamationCircleIcon className="absolute right-4 top-4 w-5 h-5 text-red-500" />
-                                )}
-                            </div>
-                            {errors.experience && (
-                                <p className="text-red-500 text-sm flex items-center mt-2">
-                                    <ExclamationCircleIcon className="w-4 h-4 mr-1" />
-                                    {errors.experience}
-                                </p>
-                            )}
-                        </div>
-
-                        {/* References Field (optional, span full width) */}
-                        <div className="space-y-2 md:col-span-2">
-                            <label className="flex items-center text-sm font-semibold text-gray-700 mb-3" htmlFor="references">
-                                {locale === 'bn' ? 'রেফারেন্স (ঐচ্ছিক)' : 'References (Optional)'}
-                            </label>
-                            <div className="relative">
-                                <input
-                                    type="text"
-                                    id="references"
-                                    name="references"
-                                    value={form.references}
-                                    onChange={handleChange}
-                                    placeholder={locale === 'bn' ? 'যদি থাকে' : 'If any'}
-                                    className="w-full pl-4 pr-4 py-4 border-2 border-gray-200 rounded-xl text-gray-900 placeholder-gray-500 transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-blue-100 focus:border-blue-500"
-                                />
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Message Field (kept full width below the grid) */}
-                    <div className="space-y-2">
-                        <label className="flex items-center text-sm font-semibold text-gray-700 mb-3" htmlFor="message">
-                            <ChatBubbleLeftRightIcon className="w-5 h-5 mr-2 text-blue-600" />
-                            {locale === 'bn' ? 'বার্তা (ঐচ্ছিক)' : 'Message (Optional)'}
-                        </label>
-                        <div className="relative">
-                            <textarea
-                                id="message"
-                                name="message"
-                                value={form.message}
-                                onChange={handleChange}
-                                rows={4}
-                                placeholder={locale === 'bn'
-                                    ? 'কেন আপনি স্বেচ্ছাসেবক হতে চান? আপনার আগ্রহের ক্ষেত্র সম্পর্কে লিখুন...'
-                                    : 'Why do you want to be a volunteer? Tell us about your areas of interest...'}
-                                className="w-full pl-12 pr-4 py-4 border-2 border-gray-200 rounded-xl text-gray-900 placeholder-gray-500 transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-blue-100 focus:border-blue-500 resize-none"
-                            />
-                            <ChatBubbleLeftRightIcon className="absolute left-4 top-6 w-5 h-5 text-gray-400" />
-                        </div>
-                    </div>
-
-                    {/* Submit Button */}
-                    <div className="pt-6">
-                        <button
-                            type="submit"
-                            disabled={isSubmitting}
-                            className={`w-full py-4 px-8 rounded-xl font-bold text-lg transition-all duration-300 transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-blue-200 cursor-pointer ${isSubmitting
-                                ? 'bg-gray-400 cursor-not-allowed'
-                                : 'bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl'
-                                }`}
-                        >
-                            {isSubmitting ? (
-                                <div className="flex items-center justify-center">
-                                    <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin mr-3"></div>
-                                    {locale === 'bn' ? 'জমা দেওয়া হচ্ছে...' : 'Submitting...'}
-                                </div>
-                            ) : (
-                                <>
-                                    {locale === 'bn' ? 'নিবন্ধন সম্পন্ন করুন' : 'Complete Registration'}
-                                </>
-                            )}
-                        </button>
-                    </div>
-
-                    {/* Privacy Notice */}
-                    <div className="bg-blue-50 rounded-xl p-6 mt-8">
-                        <p className="text-sm text-blue-800 text-center">
-                            {locale === 'bn'
-                                ? '🔒 আপনার তথ্য সুরক্ষিত রাখা হবে এবং শুধুমাত্র স্বেচ্ছাসেবী কার্যক্রমের জন্য ব্যবহৃত হবে।'
-                                : '🔒 Your information will be kept secure and used only for volunteer activities.'}
                         </p>
                     </div>
-                </form>
-            </div >
-        </div >
+                </div>
+            </section>
+
+            {/* Form */}
+            <section className="container-custom py-8 lg:py-10">
+                <div className="max-w-4xl mx-auto bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+                    <div className="px-6 lg:px-10 py-6 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="text-2xl font-bold text-gray-900 leading-snug">
+                            {t('Registration Form', 'নিবন্ধন ফর্ম')}
+                        </h2>
+                        <p className="text-sm text-gray-500">
+                            <span className="text-red-500">*</span> {t('Required', 'আবশ্যক')}
+                        </p>
+                    </div>
+
+                    <form onSubmit={handleSubmit} noValidate className="p-6 lg:p-10 space-y-10">
+                        <div>
+                            <SectionTitle step={t('1', '১')} title={t('Personal Information', 'ব্যক্তিগত তথ্য')} />
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                <Field {...field('name')} label={t('Full Name', 'পূর্ণ নাম')} placeholder={t('Enter your full name', 'আপনার পূর্ণ নাম লিখুন')} icon={UserIcon} />
+                                <Field {...field('email')} type="email" label={t('Email Address', 'ইমেইল ঠিকানা')} placeholder={t('Enter your email address', 'আপনার ইমেইল ঠিকানা')} icon={EnvelopeIcon} />
+                                <Field {...field('phone')} type="tel" label={t('Phone Number', 'ফোন নম্বর')} placeholder={t('Enter your phone number', 'আপনার ফোন নম্বর')} icon={PhoneIcon} />
+                                <Field {...field('age')} type="number" label={t('Age', 'বয়স')} placeholder={t('Your age', 'আপনার বয়স')} icon={CakeIcon} />
+                                <Field {...field('location')} label={t('Location', 'ঠিকানা')} placeholder={t('Your location', 'আপনার ঠিকানা')} icon={MapPinIcon} />
+                                <Field {...field('profession')} label={t('Profession', 'পেশা')} placeholder={t('Your profession', 'আপনার পেশা')} icon={BriefcaseIcon} />
+                            </div>
+                        </div>
+
+                        <div>
+                            <SectionTitle step={t('2', '২')} title={t('Skills & Experience', 'দক্ষতা ও অভিজ্ঞতা')} />
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                <Field {...field('skills')} label={t('Skills', 'দক্ষতা')} placeholder={t('Your skills', 'আপনার দক্ষতা')} icon={SparklesIcon} />
+                                <Field {...field('availability')} label={t('Availability', 'উপলব্ধতা')} placeholder={t('When are you available?', 'কখন সময় দিতে পারবেন')} icon={ClockIcon} />
+                                <Field {...field('experience')} multiline={3} wide label={t('Experience', 'অভিজ্ঞতা')} placeholder={t('Your previous experience', 'আপনার পূর্বের অভিজ্ঞতা')} icon={AcademicCapIcon} />
+                                <Field {...field('references')} required={false} wide label={t('References (Optional)', 'রেফারেন্স (ঐচ্ছিক)')} placeholder={t('If any', 'যদি থাকে')} icon={UserGroupIcon} />
+                            </div>
+                        </div>
+
+                        <div>
+                            <SectionTitle step={t('3', '৩')} title={t('Message', 'বার্তা')} />
+                            <Field
+                                {...field('message')}
+                                required={false}
+                                multiline={4}
+                                label={t('Message (Optional)', 'বার্তা (ঐচ্ছিক)')}
+                                placeholder={t(
+                                    'Why do you want to be a volunteer? Tell us about your areas of interest...',
+                                    'কেন আপনি স্বেচ্ছাসেবক হতে চান? আপনার আগ্রহের ক্ষেত্র সম্পর্কে লিখুন...'
+                                )}
+                                icon={ChatBubbleLeftRightIcon}
+                            />
+                        </div>
+
+                        <div className="space-y-4">
+                            <button
+                                type="submit"
+                                disabled={isSubmitting}
+                                className="w-full py-4 px-8 rounded-xl font-bold text-lg text-white bg-green-700 hover:bg-green-800 disabled:bg-gray-400 disabled:cursor-not-allowed transition focus:outline-none focus:ring-4 focus:ring-green-200 cursor-pointer"
+                            >
+                                {isSubmitting ? (
+                                    <span className="flex items-center justify-center">
+                                        <span className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin mr-3" />
+                                        {t('Submitting...', 'জমা দেওয়া হচ্ছে...')}
+                                    </span>
+                                ) : (
+                                    t('Complete Registration', 'নিবন্ধন সম্পন্ন করুন')
+                                )}
+                            </button>
+
+                            <p className="flex items-center justify-center gap-2 text-sm text-gray-500 text-center">
+                                <LockClosedIcon className="w-4 h-4 shrink-0" />
+                                {t(
+                                    'Your information will be kept secure and used only for volunteer activities.',
+                                    'আপনার তথ্য সুরক্ষিত রাখা হবে এবং শুধুমাত্র স্বেচ্ছাসেবী কার্যক্রমের জন্য ব্যবহৃত হবে।'
+                                )}
+                            </p>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        </div>
     );
 }
