@@ -1,6 +1,6 @@
 import { type NextAuthOptions } from "next-auth";
 import EmailProvider from "next-auth/providers/email";
-import { getAdminRole, listAdmins } from '@/lib/db';
+import { getUserRole } from '@/lib/db';
 import { MongoClient } from 'mongodb';
 import { MongoDBAdapter } from '@next-auth/mongodb-adapter';
 import { mailer, MAIL_FROM, BRAND_BN, BRAND_EN } from '@/lib/mailer';
@@ -70,11 +70,11 @@ export const authOptions: NextAuthOptions = {
                     <body>
                         <div class="container">
                             <div class="header">
-                                <h1>🔐 Admin Sign In</h1>
+                                <h1>🔐 Sign In</h1>
                             </div>
                             <div class="content">
                                 <p>Peace be upon you,</p>
-                                <p>You've requested to sign in to the <strong>${BRAND_EN} Admin Panel</strong>.</p>
+                                <p>You've requested to sign in to <strong>${BRAND_EN}</strong>.</p>
                                 <p>Click the button below to authenticate and access your dashboard:</p>
                                 <div class="button-container">
                                     <a href="${signinUrl}" class="button">Sign In Now</a>
@@ -83,7 +83,7 @@ export const authOptions: NextAuthOptions = {
                                 <div class="warning">
                                     <strong>⚠️ Security Note:</strong> This link expires in 24 hours. If you didn't request this sign-in, please ignore this email.
                                 </div>
-                                <p>Best regards,<br><strong>${BRAND_EN} Admin Team</strong></p>
+                                <p>Best regards,<br><strong>${BRAND_EN} Team</strong></p>
                             </div>
                             <div class="footer">
                                 <p>© ${new Date().getFullYear()} ${BRAND_EN}. All rights reserved.</p>
@@ -98,7 +98,7 @@ export const authOptions: NextAuthOptions = {
                     await mailer.sendMail({
                         from: MAIL_FROM,
                         to: email,
-                        subject: `🔐 ${BRAND_BN} অ্যাডমিন প্যানেল সাইন-ইন লিঙ্ক`,
+                        subject: `🔐 ${BRAND_BN} সাইন-ইন লিঙ্ক`,
                         html: emailHtml,
                     });
                     console.log('✅ Email sent successfully to:', email);
@@ -120,36 +120,20 @@ export const authOptions: NextAuthOptions = {
         error: '/admin/login'
     },
     callbacks: {
-        // ✅ CRITICAL: Admin role check here
+        // ✅ One login for everyone: the role comes from the email (see getUserRole)
         async signIn({ user }) {
             try {
                 if (!user?.email) return false;
+                const role = await getUserRole(user.email);
+                console.log('🔐 Auth Check:', { role });
 
-                // ✅ Admin list থেকে check করব
-                const admins = await listAdmins();
-                const adminRecord = admins.find(a => a.email.toLowerCase() === (user.email || '').toLowerCase());
+                // admin · requested (pending admin) · approved volunteer
+                if (role === 'admin' || role === 'requested' || role === 'volunteer') return true;
 
-                console.log('🔐 Auth Check:', { email: user.email, role: adminRecord?.role });
+                // Applied as volunteer but not approved yet: say so on the login page
+                const base = (process.env.NEXTAUTH_URL || '').replace(/\/+$/, '');
+                if (role === 'volunteer-pending' && base) return `${base}/admin/login?error=VolunteerPending`;
 
-                // ✅ শুধুমাত্র 'admin' role থাকলে sign-in করতে দেবে
-                if (adminRecord?.role === 'admin') {
-                    console.log('✅ Admin approved:', user.email);
-                    return true;
-                }
-
-                // ✍️ Volunteer with blog-writing permission (admin can revoke it)
-                if (adminRecord?.role === 'writer') {
-                    return true;
-                }
-
-                // ⏳ Pending admin - allow but mark as pending
-                if (adminRecord?.role === 'requested') {
-                    console.log('⏳ Admin pending - allowing login:', user.email);
-                    return true;
-                }
-
-                // ❌ অন্য role বা না খুঁজে পেলে - reject করব
-                console.log('❌ Admin not found or invalid role:', user.email, adminRecord?.role);
                 return false;
             } catch (error) {
                 console.error('Auth signIn error:', error);
@@ -166,7 +150,7 @@ export const authOptions: NextAuthOptions = {
             // ✅ Re-read the role from the DB on every check, so an approval or
             // removal shows up without logging out and back in.
             try {
-                token.role = (await getAdminRole(String(token.email || ''))) || 'unknown';
+                token.role = (await getUserRole(String(token.email || ''))) || 'unknown';
             } catch (error) {
                 console.error('JWT role lookup failed:', error);
             }
@@ -194,6 +178,7 @@ export const authOptions: NextAuthOptions = {
             
             // যদি সাধারণ URL থাকে তাহলে সেটা use করব
             if (url.startsWith(baseUrl)) return url;
+            if (url.startsWith('/') && !url.startsWith('//')) return `${baseUrl}${url}`;
             
             // Default dashboard এ যাব
             return `${baseUrl}/admin/dashboard`;

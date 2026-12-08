@@ -1,7 +1,7 @@
 "use client";
 import React, { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { Phone, Mail, PenLine, Trash2, Check, RotateCcw } from "lucide-react";
+import { Phone, Mail, PenLine, Trash2, Check, RotateCcw, BadgeCheck, Ban } from "lucide-react";
 import Modal from "./ui/Modal";
 import { useConfirm } from "./ui/useConfirm";
 import { callVolunteer, fmtDate, type Volunteer } from "./volunteer-utils";
@@ -15,7 +15,6 @@ type Detail = {
 type Props = {
     /** Volunteer to show; null = closed */
     id: string | null;
-    isWriter: (email: string) => boolean;
     onClose: () => void;
     /** Called after anything changed, so the list reloads */
     onChanged: () => void;
@@ -29,7 +28,7 @@ const Field: React.FC<{ label: string; value?: React.ReactNode; wide?: boolean }
         </div>
     ) : null;
 
-export default function VolunteerDetailModal({ id, isWriter, onClose, onChanged }: Props) {
+export default function VolunteerDetailModal({ id, onClose, onChanged }: Props) {
     const [data, setData] = useState<Detail | null>(null);
     const [note, setNote] = useState("");
     const [busy, setBusy] = useState<string | null>(null);
@@ -73,7 +72,7 @@ export default function VolunteerDetailModal({ id, isWriter, onClose, onChanged 
     };
 
     const v = data?.volunteer;
-    const writer = !!v?.email && isWriter(v.email);
+    const writer = !!v?.canWrite;
 
     const saveNote = async () => {
         if (!v || !note.trim()) return;
@@ -95,26 +94,74 @@ export default function VolunteerDetailModal({ id, isWriter, onClose, onChanged 
         if (done) load(v.id);
     };
 
+    const approve = async () => {
+        if (!v) return;
+        const ok = await confirm({
+            title: "Approve volunteer?",
+            message: v.email
+                ? <><strong>{v.name}</strong> will get an email at <strong>{v.email}</strong> saying the application is approved. From then on they can sign in at the same login page as a volunteer.</>
+                : <><strong>{v.name}</strong> has no email, so no email will be sent.</>,
+            confirmLabel: "Approve",
+        });
+        if (!ok) return;
+        const done = await run("approve", () => fetch(`/api/admin/volunteers/${v.id}`, {
+            method: "PATCH",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ approve: true }),
+        }), v.email ? "Approved — email sent" : "Approved");
+        if (done) load(v.id);
+    };
+
+    const unapprove = async () => {
+        if (!v) return;
+        const ok = await confirm({
+            title: "Cancel approval?",
+            message: <><strong>{v.name}</strong> goes back to &quot;Waiting approval&quot; and can no longer sign in.{v.canWrite && " Their writing permission is removed too."} Their posts stay. No email is sent.</>,
+            confirmLabel: "Cancel approval",
+            cancelLabel: "Keep approved",
+            tone: "danger",
+        });
+        if (!ok) return;
+        const done = await run("approve", () => fetch(`/api/admin/volunteers/${v.id}`, {
+            method: "PATCH",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ approve: false }),
+        }), "Approval cancelled");
+        if (done) load(v.id);
+    };
+
+    const removeWriting = async () => {
+        if (!v) return;
+        const ok = await confirm({
+            title: "Remove writing permission?",
+            message: <><strong>{v.name}</strong> can still sign in as a volunteer but can no longer write. Their posts stay.</>,
+            confirmLabel: "Remove permission",
+            tone: "danger",
+        });
+        if (!ok) return;
+        if (await run("writer", () => fetch(`/api/admin/writers?id=${v.id}`, { method: "DELETE" }), "Writing permission removed")) load(v.id);
+    };
+
     const allowWriting = async () => {
         if (!v) return;
         const ok = await confirm({
             title: "Allow blog writing?",
-            message: <><strong>{v.name}</strong> can sign in with <strong>{v.email}</strong> and write posts. Posts are published only after an admin reviews them. They will get an email.</>,
+            message: <><strong>{v.name}</strong> will see &quot;আমার লেখা&quot; after signing in with <strong>{v.email}</strong>. Posts are published only after an admin reviews them. They will get an email.</>,
             confirmLabel: "Allow",
         });
         if (!ok) return;
-        await run("writer", () => fetch("/api/admin/writers", {
+        if (await run("writer", () => fetch("/api/admin/writers", {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ volunteerId: v.id }),
-        }), "Writing permission given");
+        }), "Writing permission given")) load(v.id);
     };
 
     const remove = async () => {
         if (!v) return;
         const ok = await confirm({
             title: "Delete volunteer?",
-            message: <><strong>{v.name}</strong>, their notes and call history will be deleted for good.{writer && " Their writing permission is separate: remove it under Writers."}</>,
+            message: <><strong>{v.name}</strong>, their notes and call history will be deleted for good.{" "}They will no longer be able to sign in. Their blog posts stay.</>,
             confirmLabel: "Delete",
             tone: "danger",
         });
@@ -134,7 +181,10 @@ export default function VolunteerDetailModal({ id, isWriter, onClose, onChanged 
                 title={v ? (
                     <span className="flex flex-wrap items-center gap-2">
                         {v.name || "—"}
-                        <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${v.contacted ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${v.status === "approved" ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>
+                            {v.status === "approved" ? "Approved" : "Waiting approval"}
+                        </span>
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${v.contacted ? "bg-sky-100 text-sky-800" : "bg-gray-100 text-gray-600"}`}>
                             {v.contacted ? "Contacted" : "Not contacted"}
                         </span>
                         {writer && (
@@ -144,7 +194,10 @@ export default function VolunteerDetailModal({ id, isWriter, onClose, onChanged 
                         )}
                     </span>
                 ) : "Loading…"}
-                subtitle={v ? `Submitted ${fmtDate(v.submittedAt)}` : undefined}
+                subtitle={v ? <>
+                    Submitted {fmtDate(v.submittedAt)}
+                    {v.status === "approved" && <> · approved {fmtDate(v.approvedAt)}{v.approvedBy && <> by {v.approvedBy}</>}</>}
+                </> : undefined}
                 footer={v && (
                     <>
                         <button
@@ -154,24 +207,40 @@ export default function VolunteerDetailModal({ id, isWriter, onClose, onChanged 
                         >
                             <Trash2 size={16} /> Delete
                         </button>
-                        {v.email && !writer && (
+                        {v.status === "approved" && v.email && (
                             <button
-                                onClick={allowWriting}
+                                onClick={writer ? removeWriting : allowWriting}
                                 disabled={!!busy}
                                 className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-purple-700 border border-purple-200 hover:bg-purple-50 rounded-lg disabled:opacity-50"
                             >
-                                <PenLine size={16} /> Allow blog writing
+                                <PenLine size={16} /> {writer ? "Remove writing permission" : "Allow blog writing"}
                             </button>
                         )}
                         <button
                             onClick={() => setContacted(!v.contacted)}
                             disabled={!!busy}
-                            className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg disabled:opacity-50 ${v.contacted
-                                ? "text-gray-700 border border-gray-300 bg-white hover:bg-gray-50"
-                                : "text-white bg-green-700 hover:bg-green-800"}`}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg disabled:opacity-50 text-gray-700 border border-gray-300 bg-white hover:bg-gray-50"
                         >
                             {v.contacted ? <><RotateCcw size={16} /> Mark not contacted</> : <><Check size={16} /> Mark contacted</>}
                         </button>
+                        {v.status === "approved" && (
+                            <button
+                                onClick={unapprove}
+                                disabled={!!busy}
+                                className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg disabled:opacity-50 text-red-700 border border-red-200 bg-white hover:bg-red-50"
+                            >
+                                <Ban size={16} /> {busy === "approve" ? "Cancelling…" : "Cancel approval"}
+                            </button>
+                        )}
+                        {v.status !== "approved" && (
+                            <button
+                                onClick={approve}
+                                disabled={!!busy}
+                                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg disabled:opacity-50 text-white bg-green-700 hover:bg-green-800"
+                            >
+                                <BadgeCheck size={16} /> {busy === "approve" ? "Approving…" : "Approve"}
+                            </button>
+                        )}
                     </>
                 )}
             >

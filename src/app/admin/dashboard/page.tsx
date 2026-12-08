@@ -12,12 +12,23 @@ import VolunteersTable from "../components/VolunteersTable";
 import DonatorsTable from "../components/DonatorsTable";
 import EventsManager from "../components/EventsManager";
 import WritersManager from "../components/WritersManager";
+import EmailSettings from "../components/EmailSettings";
 
 export default function DashboardPage() {
     const router = useRouter();
     const { data: session, status } = useSession();
     const [section, setSection] = useState<string>("requested");
     const [loading, setLoading] = useState(true);
+    // Volunteer to open right away (?section=volunteers&volunteer=<id>, from the email link)
+    const [focusVolunteer, setFocusVolunteer] = useState<string | null>(null);
+
+    useEffect(() => {
+        const q = new URLSearchParams(window.location.search);
+        const s = q.get('section');
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- read the URL once on mount
+        if (s) setSection(s);
+        setFocusVolunteer(q.get('volunteer'));
+    }, []);
 
     useEffect(() => {
         // ✅ Unauthenticated - login এ পাঠাবে
@@ -35,9 +46,9 @@ export default function DashboardPage() {
                 return;
             }
 
-            // ✍️ লেখক (ভলান্টিয়ার) নিজের লেখার পেজে যাবে
-            if (userRole === 'writer') {
-                router.push('/admin/writer');
+            // 🤝 ভলান্টিয়ার নিজের প্যানেলে যাবে (একই লগইন, রোল ইমেইল থেকে)
+            if (userRole === 'volunteer') {
+                router.push('/admin/volunteer');
                 return;
             }
 
@@ -84,7 +95,7 @@ export default function DashboardPage() {
             <Toaster />
             <div className="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-4 lg:gap-6 items-start">
                 <aside className="lg:sticky lg:top-22">
-                    <AdminSidebar current={section} onNavigate={(s: string) => setSection(s)} />
+                    <AdminSidebar current={section} onNavigate={(s: string) => { setSection(s); setFocusVolunteer(null); }} />
                 </aside>
                 <section className="min-w-0 bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
                     {section === "requested" && <RequestedAdmin />}
@@ -92,7 +103,8 @@ export default function DashboardPage() {
                     {section === "invites" && <AdminInvites />}
                     {section === "events" && <EventsManager />}
                     {section === "writers" && <WritersManager />}
-                    {section === "volunteers" && <VolunteersTable />}
+                    {section === "email" && <EmailSettings />}
+                    {section === "volunteers" && <VolunteersTable openOnLoad={focusVolunteer} />}
                     {section === "monthly" && <DonatorsTable period="monthly" />}
                     {section === "yearly" && <DonatorsTable period="yearly" />}
                 </section>

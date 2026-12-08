@@ -5,6 +5,7 @@ import connectDB from '@/lib/mongoose';
 import { Event } from '@/lib/models';
 import { makeUniqueEventSlug } from '@/lib/event-slug';
 import { pickWriterFields } from '@/lib/writer-post';
+import { notifyPostSubmitted } from '@/lib/writer-mail';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -78,6 +79,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
         );
         if (!updated) {
             return NextResponse.json({ success: false, error: 'প্রকাশিত লেখা শুধু অ্যাডমিন পরিবর্তন করতে পারেন' }, { status: 409 });
+        }
+        // Email the admins when it enters the review queue (not on every edit while pending)
+        if (f.submit && current.reviewStatus !== 'pending') {
+            await notifyPostSubmitted({
+                title: f.title, authorName: guard.name, authorEmail: guard.email,
+                resubmitted: current.reviewStatus === 'rejected',
+            });
         }
         return NextResponse.json({ success: true });
     } catch (error) {

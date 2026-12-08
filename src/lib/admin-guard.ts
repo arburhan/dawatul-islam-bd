@@ -2,7 +2,8 @@ import { getServerSession } from 'next-auth';
 import { NextResponse } from 'next/server';
 import { authOptions } from '@/lib/auth';
 import connectMongoose from '@/lib/mongoose';
-import { Admin } from '@/lib/models';
+import { Admin, Volunteer } from '@/lib/models';
+import { emailFilter, getUserRole } from '@/lib/db';
 
 /**
  * Returns the signed-in user's email if they are an approved admin, else null.
@@ -42,9 +43,10 @@ export async function requireAdmin(): Promise<
 }
 
 /**
- * Use at the top of a writer-only route (volunteers an admin allowed to write):
+ * Use at the top of a blog-writing route: an approved volunteer whose
+ * writing permission (Volunteer.canWrite) is on.
  *   const guard = await requireWriter(); if (guard.error) return guard.error;
- * Role is read from the DB, so a revoked writer is refused on the next request.
+ * Read from the DB, so a removed permission is refused on the next request.
  * `email` is lowercase (posts store it in `createdBy`).
  */
 export async function requireWriter(): Promise<
@@ -56,11 +58,17 @@ export async function requireWriter(): Promise<
         return { error: NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 }) };
     }
     const conn = await connectMongoose();
-    const writer = conn ? await Admin.findOne({
-        email: { $regex: new RegExp(`^${email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
-    }).lean() as { role?: string; name?: string } | null : null;
-    if (writer?.role !== 'writer') {
-        return { error: NextResponse.json({ success: false, message: 'Forbidden' }, { status: 403 }) };
+    if (conn && (await getUserRole(email)) === 'volunteer') {
+        const v = await Volunteer.findOne({ ...emailFilter(email), status: 'approved', canWrite: true }).lean() as { name?: string } | null;
+        if (v) return { email, name: v.name || '' };
     }
-    return { email, name: writer.name || '' };
+    return { error: NextResponse.json({ success: false, message: 'Forbidden' }, { status: 403 }) };
+}
+
+/** Signed-in approved volunteer's email (lowercase), or null. */
+export async function getVolunteerEmail(): Promise<string | null> {
+    const session = await getServerSession(authOptions);
+    const email = session?.user?.email?.toLowerCase();
+    if (!email) return null;
+    return (await getUserRole(email)) === 'volunteer' ? email : null;
 }

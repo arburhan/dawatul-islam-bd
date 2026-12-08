@@ -30,8 +30,8 @@ Unused home components (imported nowhere / commented out): `NavigationCards`,
 `LatestUpdates`, `CallToAction`.
 
 ### Admin — `src/app/admin/` (see admin-and-api.md)
-`login`, `register`, `verify-email`, `pending`, `dashboard`, `writer`
-(volunteer writers' own posts). Own layout with
+`login` (one login: admins and approved volunteers), `register`, `verify-email`,
+`pending`, `dashboard` (admins), `volunteer` (volunteer panel; `writer` redirects here). Own layout with
 `AdminSessionProvider` (next-auth `SessionProvider`) and `AdminHeader`
 (sticky 4rem top bar: logo, View site, signed-in user, Logout). Admin pages
 size themselves with `min-h-[calc(100vh-4rem)]`; `<main>` has no padding.
@@ -58,7 +58,9 @@ a non-empty one (`hasBody`).
 ## Env vars (names only — values in `.env.local`, never commit)
 `MONGODB_URI` (or `MONGO_URI`), `NEXT_PUBLIC_SITE_URL`, `NEXTAUTH_URL`,
 `NEXTAUTH_SECRET`, `CRON_SECRET` (≥16 chars, Vercel Cron auth), `EMAIL_SERVER`, `EMAIL_PORT`, `EMAIL_FROM`, `APP_PASSWORD`,
-`ADMIN_MANUAL_SECRET`, `GOOGLE_*` (sheets/oauth, currently unused),
+`ADMIN_MANUAL_SECRET`, `ADMIN_NOTIFY_EMAIL` (optional; admin inbox for all notifications,
+default aidnewmuslim@gmail.com in `src/lib/writer-mail.ts`; old name
+`VOLUNTEER_NOTIFY_EMAIL` still read), `GOOGLE_*` (sheets/oauth, currently unused),
 `UPLOADTHING_*` (unused).
 
 ## Static assets

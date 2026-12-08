@@ -4,6 +4,7 @@ import connectDB from '@/lib/mongoose';
 import { Event } from '@/lib/models';
 import { makeUniqueEventSlug } from '@/lib/event-slug';
 import { pickWriterFields, WRITER_LIST_FIELDS } from '@/lib/writer-post';
+import { notifyPostSubmitted } from '@/lib/writer-mail';
 
 // GET /api/writer/posts — the signed-in writer's own posts
 export async function GET() {
@@ -46,6 +47,7 @@ export async function POST(req: NextRequest) {
             createdAt: now,
             updatedAt: now,
         });
+        if (f.submit) await notifyPostSubmitted({ title: f.title, authorName: guard.name, authorEmail: guard.email });
         return NextResponse.json({ success: true, id: String(post._id) });
     } catch (error) {
         console.error('Writer create post error:', error);

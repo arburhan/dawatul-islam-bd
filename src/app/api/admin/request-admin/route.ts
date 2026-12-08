@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { addAdminRequest, listAdmins } from '../../../../lib/db';
 import { mailer, MAIL_FROM, BRAND_BN } from '@/lib/mailer';
 import { escapeHtml } from '@/lib/escape-html';
+import { notifyAdmins } from '@/lib/writer-mail';
 import { rateLimit } from '@/lib/rate-limit';
 import connectDB from '@/lib/mongoose';
 import { AdminInvite } from '@/lib/models';
@@ -78,6 +79,11 @@ export async function POST(req: Request) {
             await AdminInvite.updateOne({ _id: invite._id }, { $unset: { usedAt: 1, usedByEmail: 1 } });
             throw err;
         }
+
+        // Tell the team someone is waiting for approval
+        await notifyAdmins('নতুন অ্যাডমিন রেজিস্ট্রেশন', [
+            `${name} অ্যাডমিন হওয়ার জন্য রেজিস্ট্রেশন করেছেন। লগইন করে অনুমোদন দিন বা বাতিল করুন।`,
+        ], [['নাম', name], ['ইমেইল', email], ['আমন্ত্রণ দিয়েছেন', invite.createdBy]], '/admin/dashboard?section=requested');
         
         // ✅ Send confirmation email with NextAuth verification flow
         try {

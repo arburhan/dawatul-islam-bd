@@ -15,6 +15,11 @@ export type Volunteer = {
     references: string;
     message: string;
     submittedAt: string | null;
+    status: "pending" | "approved";
+    approvedAt: string | null;
+    approvedBy: string;
+    /** May write blog posts (reviewed by an admin before publishing) */
+    canWrite: boolean;
     note: string | null;
     noteCount: number;
 };

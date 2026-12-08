@@ -15,13 +15,54 @@ export async function listAdmins() {
     return rows.map(r => ({ name: r.name || '', email: r.email || '', role: r.role || '', access: r.access || [], invitedBy: r.invitedBy || '' }));
 }
 
-/** Current role for an email straight from the DB ('' if unknown). */
-export async function getAdminRole(email: string): Promise<string> {
+/** Case-insensitive exact match on an `email` field. */
+export function emailFilter(email: string) {
+    const escaped = email.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return { email: { $regex: new RegExp(`^${escaped}$`, 'i') } };
+}
+
+/**
+ * Role for an email straight from the DB, used at login and on every request:
+ * 'admin' | 'requested' (Admin collection) → 'volunteer' (approved Volunteer)
+ * → 'volunteer-pending' (applied, not approved yet) → '' (unknown).
+ * An admin who also volunteered stays 'admin'.
+ */
+export async function getUserRole(email: string): Promise<string> {
     const conn = await connectMongoose();
     if (!conn || !email) return '';
-    const escaped = email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const doc = await Admin.findOne({ email: { $regex: new RegExp(`^${escaped}$`, 'i') } }).select('role').lean() as { role?: string } | null;
-    return doc?.role || '';
+    const admin = await Admin.findOne(emailFilter(email)).select('role').lean() as { role?: string } | null;
+    if (admin?.role === 'admin' || admin?.role === 'requested') return admin.role;
+    if (admin?.role === 'writer') await migrateLegacyWriter(email);
+
+    if (await Volunteer.exists({ ...emailFilter(email), status: 'approved' })) return 'volunteer';
+    if (await Volunteer.exists(emailFilter(email))) return 'volunteer-pending';
+    return '';
+}
+
+/** @deprecated name kept for older imports; same as getUserRole. */
+export const getAdminRole = getUserRole;
+
+/**
+ * Before writing became a Volunteer flag, writers were Admin docs with role
+ * 'writer'. Turn one (or all, without email) into an approved volunteer with
+ * canWrite, creating the Volunteer row if they were added by email only.
+ */
+export async function migrateLegacyWriter(email?: string) {
+    const conn = await connectMongoose();
+    if (!conn) return;
+    const legacy = await Admin.find({ role: 'writer', ...(email ? emailFilter(email) : {}) }).lean() as
+        { _id: unknown; name?: string; email: string; grantedBy?: string; volunteerId?: string; requestedAt?: Date }[];
+    for (const w of legacy) {
+        const grant = { canWrite: true, writeGrantedBy: w.grantedBy || '', writeGrantedAt: w.requestedAt || new Date() };
+        const res = await Volunteer.updateMany(emailFilter(w.email), {
+            $set: { ...grant, status: 'approved' },
+        });
+        if (!res.matchedCount) {
+            await Volunteer.create({ name: w.name || '', email: w.email.toLowerCase(), status: 'approved', approvedAt: new Date(), approvedBy: w.grantedBy || '', ...grant });
+        }
+        await Admin.deleteOne({ _id: w._id });
+        console.log(`Legacy writer ${w.email} moved to Volunteer.canWrite`);
+    }
 }
 
 export async function approveAdmin(email: string, access: string[] = []) {
@@ -113,8 +154,8 @@ export async function appendDonationToSheet(data: DonatorFormData) {
 export async function listVolunteers() {
     const conn = await connectMongoose();
     if (!conn) return [];
-    // not-contacted first, then most recent
-    const rows = await Volunteer.find().sort({ contacted: 1, _id: -1 }).lean() as unknown as VolunteerDoc[];
+    // most recent first
+    const rows = await Volunteer.find().sort({ _id: -1 }).lean() as unknown as VolunteerDoc[];
     // latest note + note count per volunteer in one query
     const notes = await Note.aggregate([
         { $match: { kind: 'volunteer' } },
@@ -137,6 +178,7 @@ type VolunteerDoc = {
     name?: string; email?: string; phone?: string; contacted?: boolean; age?: number;
     location?: string; profession?: string; skills?: string; availability?: string;
     experience?: string; references?: string; message?: string; submittedAt?: Date;
+    status?: string; approvedAt?: Date; approvedBy?: string; canWrite?: boolean;
 };
 
 /** Volunteer as the admin panel sees it (old rows without submittedAt use the _id time). */
@@ -156,6 +198,10 @@ export function volunteerFields(r: VolunteerDoc) {
         references: r.references || '',
         message: r.message || '',
         submittedAt: r.submittedAt || r._id.getTimestamp?.() || null,
+        status: r.status === 'approved' ? 'approved' : 'pending',
+        approvedAt: r.approvedAt || null,
+        approvedBy: r.approvedBy || '',
+        canWrite: !!r.canWrite,
     };
 }
 

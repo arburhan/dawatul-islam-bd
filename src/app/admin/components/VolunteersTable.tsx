@@ -1,28 +1,33 @@
 "use client";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { Search, Phone, ChevronRight, MapPin, Users, PhoneCall, PhoneOff, PenLine, MessageSquare } from "lucide-react";
+import { Search, Phone, ChevronRight, MapPin, Users, PenLine, MessageSquare, Clock, BadgeCheck } from "lucide-react";
 import VolunteerDetailModal from "./VolunteerDetailModal";
 import { callVolunteer, fmtDate, type Volunteer } from "./volunteer-utils";
 
 type Filter = "all" | "todo" | "done";
 
-const VolunteersTable: React.FC = () => {
+type Props = {
+    /** Volunteer id to open once the list loads (link in the "new volunteer" email) */
+    openOnLoad?: string | null;
+};
+
+const VolunteersTable: React.FC<Props> = ({ openOnLoad }) => {
     const [vols, setVols] = useState<Volunteer[]>([]);
-    const [writers, setWriters] = useState<Set<string>>(new Set());
     const [loading, setLoading] = useState(true);
     const [query, setQuery] = useState("");
     const [filter, setFilter] = useState<Filter>("todo");
     const [openId, setOpenId] = useState<string | null>(null);
 
+    useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- open the volunteer from the email link
+        if (openOnLoad) setOpenId(openOnLoad);
+    }, [openOnLoad]);
+
     const load = useCallback(async () => {
         try {
-            const [v, w] = await Promise.all([
-                fetch("/api/admin/list-volunteers", { cache: "no-store" }).then(r => r.json()),
-                fetch("/api/admin/writers", { cache: "no-store" }).then(r => r.json()).catch(() => ({})),
-            ]);
+            const v = await fetch("/api/admin/list-volunteers", { cache: "no-store" }).then(r => r.json());
             setVols(Array.isArray(v.volunteers) ? v.volunteers : []);
-            setWriters(new Set((Array.isArray(w.writers) ? w.writers : []).map((x: { email: string }) => x.email.toLowerCase())));
         } catch {
             toast.error("Could not load volunteers");
         } finally {
@@ -37,26 +42,25 @@ const VolunteersTable: React.FC = () => {
 
     const counts = useMemo(() => ({
         all: vols.length,
-        todo: vols.filter(v => !v.contacted).length,
-        done: vols.filter(v => v.contacted).length,
+        todo: vols.filter(v => v.status !== "approved").length,
+        done: vols.filter(v => v.status === "approved").length,
     }), [vols]);
 
     const shown = useMemo(() => {
         const q = query.trim().toLowerCase();
         return vols.filter(v => {
-            if (filter === "todo" && v.contacted) return false;
-            if (filter === "done" && !v.contacted) return false;
+            if (filter === "todo" && v.status === "approved") return false;
+            if (filter === "done" && v.status !== "approved") return false;
             if (!q) return true;
             return [v.name, v.phone, v.email, v.location, v.skills, v.profession]
                 .some(f => f.toLowerCase().includes(q));
         });
     }, [vols, query, filter]);
 
-    const isWriter = (v: Volunteer) => !!v.email && writers.has(v.email.toLowerCase());
 
     const TABS: { key: Filter; label: string; icon: React.ElementType; tone: string }[] = [
-        { key: "todo", label: "Not contacted", icon: PhoneOff, tone: "text-amber-700" },
-        { key: "done", label: "Contacted", icon: PhoneCall, tone: "text-green-700" },
+        { key: "todo", label: "Waiting approval", icon: Clock, tone: "text-amber-700" },
+        { key: "done", label: "Approved", icon: BadgeCheck, tone: "text-green-700" },
         { key: "all", label: "All", icon: Users, tone: "text-gray-700" },
     ];
 
@@ -65,7 +69,7 @@ const VolunteersTable: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
                 <div>
                     <h3 className="text-xl font-semibold text-gray-900">Volunteers</h3>
-                    <p className="text-sm text-gray-500">People who filled the volunteer form. Call them, keep notes, allow blog writing.</p>
+                    <p className="text-sm text-gray-500">People who filled the volunteer form. Approve them (they get an email), call, keep notes, allow blog writing.</p>
                 </div>
             </div>
 
@@ -111,14 +115,14 @@ const VolunteersTable: React.FC = () => {
                 <div className="rounded-xl border border-gray-200 divide-y divide-gray-100 overflow-hidden">
                     {shown.map(v => (
                         <div key={v.id} className="flex items-center gap-3 px-3 sm:px-4 py-3 hover:bg-gray-50">
-                            <span className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-sm font-semibold uppercase ${v.contacted ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>
+                            <span className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-sm font-semibold uppercase ${v.status === "approved" ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>
                                 {(v.name || "?").charAt(0)}
                             </span>
 
                             <button onClick={() => setOpenId(v.id)} className="flex-1 min-w-0 text-left">
                                 <div className="flex items-center gap-2 min-w-0">
                                     <span className="font-medium text-gray-900 truncate">{v.name || "—"}</span>
-                                    {isWriter(v) && (
+                                    {v.canWrite && (
                                         <span className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 text-[11px] font-medium">
                                             <PenLine size={11} /> Writer
                                         </span>
@@ -132,8 +136,13 @@ const VolunteersTable: React.FC = () => {
                                 </div>
                             </button>
 
-                            <span className={`hidden md:inline-flex shrink-0 px-2 py-0.5 rounded-full text-xs font-medium ${v.contacted ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>
-                                {v.contacted ? "Contacted" : "Not contacted"}
+                            <span className="hidden md:flex shrink-0 flex-col items-end gap-0.5">
+                                <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${v.status === "approved" ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>
+                                    {v.status === "approved" ? "Approved" : "Waiting approval"}
+                                </span>
+                                <span className={`text-[11px] ${v.contacted ? "text-green-700" : "text-gray-400"}`}>
+                                    {v.contacted ? "Contacted" : "Not contacted yet"}
+                                </span>
                             </span>
 
                             {v.phone && (
@@ -160,7 +169,6 @@ const VolunteersTable: React.FC = () => {
 
             <VolunteerDetailModal
                 id={openId}
-                isWriter={(email: string) => writers.has(email.toLowerCase())}
                 onClose={() => setOpenId(null)}
                 onChanged={load}
             />

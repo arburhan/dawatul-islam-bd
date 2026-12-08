@@ -4,6 +4,16 @@ import { signIn, useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import toast from 'react-hot-toast';
 
+const LOGIN_ERRORS: Record<string, string> = {
+    AccessDenied: 'এই ইমেইলে কোনো অ্যাডমিন বা অনুমোদিত ভলান্টিয়ার অ্যাকাউন্ট নেই।',
+    VolunteerPending: 'আপনার ভলান্টিয়ার আবেদন এখনো অনুমোদন হয়নি। অনুমোদন হলে ইমেইলে জানানো হবে, তারপর লগইন করতে পারবেন।',
+};
+
+/** Where to go after login: only our own /admin/ pages (no open redirect). */
+function safeCallback(raw: string | null): string {
+    return raw && raw.startsWith('/admin/') && !raw.startsWith('//') ? raw : '/admin/dashboard';
+}
+
 export default function LoginForm() {
     const [email, setEmail] = useState("");
     const [loading, setLoading] = useState(false);
@@ -11,19 +21,23 @@ export default function LoginForm() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { status } = useSession();
+    // e.g. the "new volunteer" email links to login → that volunteer
+    const next = safeCallback(searchParams.get('callbackUrl'));
 
-    // ✅ যদি already authenticated থাকে তাহলে dashboard এ যাবে
+    // ✅ যদি already authenticated থাকে তাহলে dashboard (বা লিংকের পেজে) যাবে
     useEffect(() => {
         if (status === 'authenticated') {
-            router.push('/admin/dashboard');
+            router.push(next);
         }
-    }, [status, router]);
+    }, [status, router, next]);
 
     // ✅ URL থেকে error check করব
     useEffect(() => {
         const errorParam = searchParams.get('error');
         if (errorParam) {
-            if (errorParam === 'unauthorized') {
+            if (LOGIN_ERRORS[errorParam]) {
+                setError(LOGIN_ERRORS[errorParam]);
+            } else if (errorParam === 'unauthorized') {
                 setError('❌ আপনার অ্যাকাউন্ট অনুমোদিত নয়। Admin এর সাথে যোগাযোগ করুন।');
             } else if (errorParam === 'AccessDenied') {
                 setError('❌ অ্যাক্সেস প্রত্যাখ্যাত। দয়া করে আবার চেষ্টা করুন।');
@@ -47,11 +61,13 @@ export default function LoginForm() {
             const result = await signIn('email', {
                 email,
                 redirect: false,
+                callbackUrl: `${window.location.origin}${next}`,
             });
 
             if (result?.error) {
-                setError('ইমেইল পাঠাতে ব্যর্থ হয়েছে');
-                toast.error('ইমেইল পাঠাতে ব্যর্থ');
+                const msg = LOGIN_ERRORS[result.error] || 'ইমেইল পাঠাতে ব্যর্থ হয়েছে';
+                setError(msg);
+                toast.error(msg);
             } else if (result?.ok) {
                 toast.success('✅ আপনার ইমেইলে সাইন-ইন লিঙ্ক পাঠানো হয়েছে');
                 setEmail('');
@@ -91,8 +107,8 @@ export default function LoginForm() {
                     </div>
                 )}
 
-                <h2 className="text-2xl font-bold text-center text-blue-700 mb-2">Admin Login</h2>
-                <p className="text-center text-gray-600 mb-6 text-sm">অনুমোদিত admin ও লেখকদের (ভলান্টিয়ার) জন্য</p>
+                <h2 className="text-2xl font-bold text-center text-blue-700 mb-2 leading-tight">লগইন</h2>
+                <p className="text-center text-gray-600 mb-6 text-sm">অ্যাডমিন ও অনুমোদিত ভলান্টিয়ার — একই জায়গা থেকে। ইমেইল অনুযায়ী আপনার প্যানেল খুলবে।</p>
                 
                 {error && (
                     <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4 text-sm">

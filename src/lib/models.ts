@@ -9,9 +9,10 @@ export const AdminSchema = new Schema({
     access: [String],
     requestedAt: { type: Date, default: Date.now },
     invitedBy: String, // email of the admin whose invite link was used
-    // role 'writer' (volunteer allowed to write blog posts for review)
-    grantedBy: String, // admin email that gave writing permission
-    volunteerId: String // Volunteer _id the permission was given from (optional)
+    // Legacy: role 'writer' docs (before writing became a Volunteer flag) are
+    // turned into volunteers by migrateLegacyWriter() in db.ts
+    grantedBy: String,
+    volunteerId: String
 });
 
 // One-time admin invite links. Only a SHA-256 hash of the token is stored.
@@ -39,7 +40,16 @@ export const VolunteerSchema = new Schema({
     experience: String,
     references: String,
     message: String,
-    submittedAt: { type: Date, default: Date.now }
+    submittedAt: { type: Date, default: Date.now },
+    // Admin approval of the application; missing = pending (older rows)
+    status: { type: String, default: 'pending' }, // 'pending' | 'approved'
+    approvedAt: Date,
+    approvedBy: String,
+    // Approved volunteers sign in at /admin/login (role 'volunteer').
+    // canWrite: may write blog posts that an admin reviews before publishing
+    canWrite: { type: Boolean, default: false },
+    writeGrantedBy: String,
+    writeGrantedAt: Date
 });
 
 export const DonatorSchema = new Schema({
