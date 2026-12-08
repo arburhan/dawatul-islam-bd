@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect } from 'react';
 import { LexicalComposer } from '@lexical/react/LexicalComposer';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
@@ -23,7 +22,7 @@ import AudioPlugin from './plugins/AudioPlugin';
 import { ImageNode } from './nodes/ImageNode';
 import { VideoNode } from './nodes/VideoNode';
 import { AudioNode } from './nodes/AudioNode';
-import { EditorState } from 'lexical';
+import { EditorState, $getRoot, $createParagraphNode, $createTextNode } from 'lexical';
 import ToolbarPlugin from './plugins/ToolbarPlugin';
 
 
@@ -72,9 +71,36 @@ function onError(error: Error) {
     console.error('Lexical Error:', error);
 }
 
+/**
+ * What the editor should start with when editing an existing event:
+ * - saved Lexical JSON → load it as-is
+ * - anything else non-empty (old plain text) → one paragraph per line
+ * - nothing → start empty
+ */
+function toInitialEditorState(initialContent?: string) {
+    if (!initialContent || !initialContent.trim()) return undefined;
+    try {
+        const parsed = JSON.parse(initialContent);
+        if (parsed && typeof parsed === 'object' && parsed.root) return initialContent;
+    } catch {
+        // not JSON, fall through to plain text
+    }
+    return () => {
+        const root = $getRoot();
+        for (const line of initialContent.split(/\r?\n/)) {
+            const p = $createParagraphNode();
+            if (line) p.append($createTextNode(line));
+            root.append(p);
+        }
+    };
+}
+
 export default function LexicalEditor({ initialContent, onChange }: LexicalEditorProps) {
     const initialConfig = {
         namespace: 'EventEditor',
+        // Load the saved body; without this, editing an event started blank
+        // and saving overwrote the real content.
+        editorState: toInitialEditorState(initialContent),
         theme,
         onError,
         nodes: [
@@ -115,7 +141,7 @@ export default function LexicalEditor({ initialContent, onChange }: LexicalEdito
                         }
                         ErrorBoundary={LexicalErrorBoundary as any}
                     />
-                    <OnChangePlugin onChange={handleChange} />
+                    <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
                     <HistoryPlugin />
                     <ListPlugin />
                     <LinkPlugin />

@@ -48,6 +48,11 @@ MongoDB (legacy name from a removed Google Sheets integration).
 `src/components/LexicalEditor.tsx` + `plugins/*` (Toolbar, Images, Video,
 Audio, Media) + `nodes/*` (custom Image/Video/Audio nodes) + `modals/*`.
 Event `content` is stored as Lexical JSON string; `LexicalRenderer.tsx` renders it.
+The editor loads the saved body through `initialConfig.editorState`
+(`toInitialEditorState`: Lexical JSON as-is, plain text → paragraphs). Before
+2026-12-08 it ignored `initialContent`, so editing started blank and saving wiped
+the body. EventForm now asks for confirmation before saving an empty body over
+a non-empty one (`hasBody`).
 
 ## Env vars (names only — values in `.env.local`, never commit)
 `MONGODB_URI` (or `MONGO_URI`), `NEXT_PUBLIC_SITE_URL`, `NEXTAUTH_URL`,

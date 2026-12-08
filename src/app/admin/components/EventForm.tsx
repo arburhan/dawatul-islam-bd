@@ -9,6 +9,21 @@ import { slugify, isAsciiSlug } from '@/lib/slug';
 // Dynamically import Lexical editor to avoid SSR issues
 const LexicalEditor = dynamic(() => import('@/components/LexicalEditor'), { ssr: false });
 
+/** True if a saved body (Lexical JSON or plain text) has any text or media. */
+function hasBody(raw?: string): boolean {
+    if (!raw || !raw.trim()) return false;
+    try {
+        const walk = (n: { text?: string; type?: string; children?: unknown[] }): boolean =>
+            Boolean(n.text && n.text.trim()) ||
+            ['image', 'video', 'audio'].includes(String(n.type)) ||
+            (Array.isArray(n.children) && n.children.some(c => walk(c as typeof n)));
+        const parsed = JSON.parse(raw);
+        return parsed?.root ? walk(parsed.root) : true;
+    } catch {
+        return true; // plain text
+    }
+}
+
 interface EventFormProps {
     event?: any;
     onClose: () => void;
@@ -84,6 +99,12 @@ export default function EventForm({ event, onClose }: EventFormProps) {
     };
 
     const handleSave = async (shouldPublish: boolean) => {
+        // Safety net: never silently replace an existing body with an empty one
+        if (event && hasBody(event.content) && !hasBody(content)) {
+            const ok = confirm('সতর্কতা: বিস্তারিত বিবরণ ফাঁকা হয়ে গেছে। সেভ করলে আগের লেখা মুছে যাবে। তবুও সেভ করবেন?');
+            if (!ok) return;
+        }
+
         if (!title || !content) {
             toast.error('শিরোনাম এবং কন্টেন্ট আবশ্যক');
             return;
