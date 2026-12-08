@@ -56,7 +56,7 @@ a non-empty one (`hasBody`).
 
 ## Env vars (names only — values in `.env.local`, never commit)
 `MONGODB_URI` (or `MONGO_URI`), `NEXT_PUBLIC_SITE_URL`, `NEXTAUTH_URL`,
-`NEXTAUTH_SECRET`, `EMAIL_SERVER`, `EMAIL_PORT`, `EMAIL_FROM`, `APP_PASSWORD`,
+`NEXTAUTH_SECRET`, `CRON_SECRET` (≥16 chars, Vercel Cron auth), `EMAIL_SERVER`, `EMAIL_PORT`, `EMAIL_FROM`, `APP_PASSWORD`,
 `ADMIN_MANUAL_SECRET`, `GOOGLE_*` (sheets/oauth, currently unused),
 `UPLOADTHING_*` (unused).
 
@@ -65,3 +65,11 @@ a non-empty one (`hasBody`).
   duplicate at `src/lib/images/DIBLogo.png` (Hero imports via `@/lib/images`).
 - Other images: `src/lib/images/{complexImage,darulQarar,donate}.png`.
 - `public/og-image.png`, `public/manifest.json`, `public/images/islamic-pattern.svg`.
+
+## Keep-alive cron (MongoDB Atlas Free tier)
+Atlas pauses a Free cluster after 30 days with zero connections (was 60 until
+Nov 2025; warning email 7 days before). `vercel.json` schedules
+`/api/cron/keep-alive` daily at 21:00 UTC (03:00 Bangladesh); it pings the DB
+and counts events. Needs `CRON_SECRET` in Vercel (Vercel sends
+`Authorization: Bearer <CRON_SECRET>`; route returns 503 if unset, 401 if wrong).
+Hobby plan allows cron at most once a day; runs only on production deployments.

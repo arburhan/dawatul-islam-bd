@@ -53,6 +53,7 @@ Next route files may not export other values).
 | `admin/list-donators?period=monthly\|yearly` | GET | | requireAdmin |
 | `admin/add-note` | POST | Note (author = admin email, set server-side) | requireAdmin |
 | `admin/log-call` | POST | Call log + toggle `contacted` (by = admin email) | requireAdmin |
+| `cron/keep-alive` | GET | daily DB ping so Atlas Free never pauses (vercel.json cron) | `Bearer CRON_SECRET` |
 | `admin/seed-db` | POST | creates `admin@dibd.com` master admin | only when Admin collection is empty |
 
 ## Models (`src/lib/models.ts`, mongoose)
