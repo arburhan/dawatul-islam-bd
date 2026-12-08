@@ -6,6 +6,7 @@ import LexicalRenderer from '@/components/LexicalRenderer';
 
 import connectDB from '@/lib/mongoose';
 import { Event } from '@/lib/models';
+import { getAdminEmail } from '@/lib/admin-guard';
 
 interface EventType {
     movedTo?: string;
@@ -31,10 +32,13 @@ async function getEvent(slug: string): Promise<EventType | null> {
 
         if (!event) {
             // Old (e.g. Bangla) slug? Send visitors to the current URL.
-            const moved = await Event.findOne({ oldSlugs: decodedSlug }).select('slug').lean() as any;
-            if (moved?.slug) return { movedTo: moved.slug } as unknown as EventType;
+            const moved = await Event.findOne({ oldSlugs: decodedSlug }).select('slug published').lean() as any;
+            if (moved?.slug && (moved.published || (await getAdminEmail()))) return { movedTo: moved.slug } as unknown as EventType;
             return null;
         }
+
+        // Drafts: only signed-in admins may preview them
+        if (!event.published && !(await getAdminEmail())) return null;
 
         return {
             ...event,
@@ -64,6 +68,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 
     return {
         title: `${event.title} | দাওয়াতুল ইসলাম বাংলাদেশ`,
+        // Admin-only draft preview must never be indexed
+        ...(event.published ? {} : { robots: { index: false, follow: false } }),
         description,
         keywords: ['ইভেন্ট', 'দাওয়াতুল ইসলাম', 'বাংলাদেশ', event.title, event.location || ''].filter(Boolean),
         authors: [{ name: 'দাওয়াতুল ইসলাম বাংলাদেশ' }],

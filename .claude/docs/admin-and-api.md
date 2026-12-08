@@ -37,17 +37,17 @@ Next route files may not export other values).
 ## API routes (`src/app/api/`)
 | Route | Method | Purpose | Auth check |
 |---|---|---|---|
-| `donation` | POST | public donation form → Donator | none (public) |
-| `volunteer` | POST | public volunteer form → Volunteer | none (public) |
+| `donation` | POST | public donation form → Donator (whitelisted fields) | public, rate-limited 5/10 min/IP |
+| `volunteer` | POST | public volunteer form → Volunteer (whitelisted fields) | public, rate-limited 5/10 min/IP |
 | `events` | GET | list (`published`, `page`, `limit`); drafts only for admin + `published=false` | getAdminEmail |
 | `events` | POST | create event (`createdBy` = admin email) | requireAdmin |
 | `events/[id]` | GET/PUT/DELETE | single event; drafts hidden from non-admins | GET getAdminEmail, PUT/DELETE requireAdmin |
 | `admin/list-admins` | GET | | requireAdmin |
 | `admin/approve-admin` | POST | approve an existing `requested` account (no upsert) + email | requireAdmin |
 | `admin/remove-admin` | POST | delete an admin or pending request (`{ email }`); not yourself, not the last admin | requireAdmin |
-| `admin/request-admin` | POST | create requested admin; needs `invite` token, consumes it | valid invite |
+| `admin/request-admin` | POST | create requested admin; needs `invite` token, consumes it | valid invite, rate-limited 5/10 min/IP |
 | `admin/invites` | GET/POST/DELETE | list / create one-time link (returns raw token once) / revoke `?id=` | requireAdmin |
-| `admin/invite-status?token=` | GET | `{ valid }` for the register page | public |
+| `admin/invite-status?token=` | GET | `{ valid }` for the register page | public, rate-limited 30/10 min/IP |
 | `admin/manual-approve` | POST | approve an existing registration with `ADMIN_MANUAL_SECRET` (disabled if unset/<16 chars; timing-safe compare) | secret |
 | `admin/list-volunteers` | GET | | requireAdmin |
 | `admin/list-donators?period=monthly\|yearly` | GET | | requireAdmin |
@@ -57,6 +57,7 @@ Next route files may not export other values).
 
 ## Models (`src/lib/models.ts`, mongoose)
 - **Admin**: name, email (unique), role (`requested`|`admin`), access[], requestedAt, invitedBy
+- **RateLimit**: key (`name:ip:window`), count, expiresAt (TTL index) — used by `src/lib/rate-limit.ts`
 - **AdminInvite**: tokenHash (unique), note, createdBy, createdAt, expiresAt,
   usedAt, usedByEmail, revokedAt
 - **Volunteer**: name, email, phone, contacted, age, location, profession,
@@ -82,4 +83,10 @@ appendNote, logCall, submitVolunteerForm, appendDonationToSheet (writes Mongo),
 listVolunteers, listDonators. Event CRUD is inline in the events routes.
 
 User text placed in HTML emails goes through `escapeHtml` (`src/lib/escape-html.ts`).
+All email goes through the shared transporter in `src/lib/mailer.ts` (`mailer`,
+`MAIL_FROM` with sender name, `BRAND_BN` / `BRAND_EN` for template text).
+Public rate limits: `rateLimit(req, name, limit, windowSec)` from
+`src/lib/rate-limit.ts` returns a 429 response or null; counters are in
+MongoDB so they hold across Vercel instances; fails open if the DB is down.
+Event detail page shows drafts only to signed-in admins (noindex).
 The `access[]` field on Admin is not enforced anywhere (every admin has full access).

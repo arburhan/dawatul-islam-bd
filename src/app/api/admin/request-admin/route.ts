@@ -1,23 +1,17 @@
 import { NextResponse } from 'next/server';
 import { addAdminRequest, listAdmins } from '../../../../lib/db';
-import nodemailer from 'nodemailer';
+import { mailer, MAIL_FROM, BRAND_BN } from '@/lib/mailer';
 import { escapeHtml } from '@/lib/escape-html';
+import { rateLimit } from '@/lib/rate-limit';
 import connectDB from '@/lib/mongoose';
 import { AdminInvite } from '@/lib/models';
 import { isInviteUsable, usableInviteFilter } from '@/lib/admin-invite';
 
-// ✅ Create email transporter
-const transporter = nodemailer.createTransport({
-    host: process.env.EMAIL_SERVER || 'smtp.gmail.com',
-    port: Number(process.env.EMAIL_PORT || 587),
-    secure: false,
-    auth: {
-        user: process.env.EMAIL_FROM || '',
-        pass: process.env.APP_PASSWORD || process.env.EMAIL_PASSWORD || '',
-    }
-});
 
 export async function POST(req: Request) {
+    const limited = await rateLimit(req, 'request-admin', 5, 600);
+    if (limited) return limited;
+
     try {
         const body = await req.json();
         
@@ -142,10 +136,10 @@ export async function POST(req: Request) {
                             5️⃣ অনুমোদনের জন্য অপেক্ষা করুন ⏳
                         </div>
 
-                        <p style="margin-top: 30px;">আপনার সহযোগিতার জন্য ধন্যবাদ!<br/><strong>Muslim Aid Admin Team</strong></p>
+                        <p style="margin-top: 30px;">আপনার সহযোগিতার জন্য ধন্যবাদ!<br/><strong>${BRAND_BN}</strong></p>
                     </div>
                     <div class="footer">
-                        <p>© 2025 Muslim Aid. সর্বাধিকার সংরক্ষিত।</p>
+                        <p>© ${new Date().getFullYear()} ${BRAND_BN}। সর্বাধিকার সংরক্ষিত।</p>
                         <p>এটি একটি স্বয়ংক্রিয় বার্তা। এই ইমেলের উত্তর দেবেন না।</p>
                     </div>
                 </div>
@@ -154,10 +148,10 @@ export async function POST(req: Request) {
             `;
 
             console.log('📧 Sending registration confirmation email to:', email);
-            await transporter.sendMail({
-                from: process.env.EMAIL_FROM,
+            await mailer.sendMail({
+                from: MAIL_FROM,
                 to: email,
-                subject: '✅ Muslim Aid Admin রেজিস্ট্রেশন সফল!',
+                subject: `✅ ${BRAND_BN} অ্যাডমিন রেজিস্ট্রেশন সফল!`,
                 html: emailHtml,
             });
             console.log('✅ Registration confirmation email sent successfully to:', email);

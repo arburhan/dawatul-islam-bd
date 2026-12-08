@@ -72,7 +72,22 @@ export type VolunteerFormData = {
 export async function submitVolunteerForm(data: VolunteerFormData) {
     const conn = await connectMongoose();
     if (!conn) throw new Error('MONGO_URI not configured');
-    const rec = await Volunteer.create({ ...data });
+    // Only form fields; admin-side fields (contacted, …) can't be set from outside
+    const str = (v: unknown, max = 1000) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+    const rec = await Volunteer.create({
+        name: str(data.name, 200),
+        email: str(data.email, 200),
+        phone: str(data.phone, 50),
+        age: Number(data.age) || undefined,
+        location: str(data.location, 300),
+        profession: str(data.profession, 200),
+        skills: str(data.skills),
+        availability: str(data.availability, 300),
+        experience: str(data.experience, 3000),
+        references: str(data.references),
+        message: str(data.message, 3000),
+        submittedAt: new Date(),
+    });
     return { success: true, id: String(rec._id) };
 }
 
@@ -81,7 +96,17 @@ export type DonatorFormData = { name: string; address: string; mobile: string; d
 export async function appendDonationToSheet(data: DonatorFormData) {
     const conn = await connectMongoose();
     if (!conn) throw new Error('MONGO_URI not configured');
-    const rec = await Donator.create({ ...data, amount: Number(data.amount) });
+    // Only form fields; admin-side fields (contacted, …) can't be set from outside
+    const str = (v: unknown, max = 1000) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+    const rec = await Donator.create({
+        name: str(data.name, 200),
+        address: str(data.address, 500),
+        mobile: str(data.mobile, 50),
+        donationType: str(data.donationType, 50),
+        amount: Number(data.amount) || 0,
+        comment: str(data.comment, 2000),
+        submittedAt: new Date(),
+    });
     return { success: true, id: String(rec._id) };
 }
 

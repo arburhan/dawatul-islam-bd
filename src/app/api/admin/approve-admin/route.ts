@@ -1,19 +1,9 @@
 import { requireAdmin } from '@/lib/admin-guard';
 import { NextResponse } from 'next/server';
 import { approveAdmin, listAdmins } from '../../../../lib/db';
-import nodemailer from 'nodemailer';
+import { mailer, MAIL_FROM, BRAND_BN } from '@/lib/mailer';
 import { escapeHtml } from '@/lib/escape-html';
 
-// ✅ Create email transporter
-const transporter = nodemailer.createTransport({
-    host: process.env.EMAIL_SERVER || 'smtp.gmail.com',
-    port: Number(process.env.EMAIL_PORT || 587),
-    secure: false,
-    auth: {
-        user: process.env.EMAIL_FROM || '',
-        pass: process.env.APP_PASSWORD || process.env.EMAIL_PASSWORD || '',
-    }
-});
 
 export async function POST(req: Request) {
     const guard = await requireAdmin();
@@ -76,10 +66,10 @@ export async function POST(req: Request) {
                             <li>আপনার মেইলবক্সে সাইন-ইন লিঙ্কটি খুঁজুন এবং ক্লিক করুন</li>
                             <li>এডমিন ড্যাশবোর্ডে স্বাগতম!</li>
                         </ol>
-                        <p>আপনার সেবার জন্য ধন্যবাদ!<br/><strong>Muslim Aid Team</strong></p>
+                        <p>আপনার সেবার জন্য ধন্যবাদ!<br/><strong>${BRAND_BN}</strong></p>
                     </div>
                     <div class="footer">
-                        <p>© 2025 Muslim Aid. সর্বাধিকার সংরক্ষিত।</p>
+                        <p>© ${new Date().getFullYear()} ${BRAND_BN}। সর্বাধিকার সংরক্ষিত।</p>
                         <p>এটি একটি স্বয়ংক্রিয় বার্তা। এই ইমেলের উত্তর দেবেন না।</p>
                     </div>
                 </div>
@@ -88,10 +78,10 @@ export async function POST(req: Request) {
             `;
 
             console.log('📧 Sending approval email to:', admin.email);
-            await transporter.sendMail({
-                from: process.env.EMAIL_FROM,
+            await mailer.sendMail({
+                from: MAIL_FROM,
                 to: admin.email,
-                subject: '✅ Muslim Aid Admin - আপনার অনুমোদন হয়েছে!',
+                subject: `✅ ${BRAND_BN} অ্যাডমিন - আপনার অনুমোদন হয়েছে!`,
                 html: emailHtml,
             });
             console.log('✅ Approval email sent successfully to:', admin.email);

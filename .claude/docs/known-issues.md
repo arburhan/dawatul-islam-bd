@@ -2,13 +2,9 @@
 
 Remove an item when it is fixed.
 
-## Security
-- `donation`, `volunteer`, `admin/invite-status` are public with no rate limiting.
-
 ## Config
-- Email templates (magic link, register, approve) still say "Muslim Aid";
-  each route creates its own nodemailer transporter (duplicated config).
-- Event cover/inline images are stored as base64 in MongoDB (up to 2 MB each);
+- Event cover/inline images are stored as base64 in MongoDB (up to 2 MB each;
+  kept on purpose for now, no image host is set up);
   `/api/events` list returns full content + images, so pages get heavy.
 - Unused env vars in `.env.local`: `GOOGLE_*`, `UPLOADTHING_*`.
 - `apple-touch-icon` points at `/images/DIBLogo.png` (no dedicated 180×180 icon).
@@ -23,8 +19,6 @@ Remove an item when it is fixed.
   `no-require-imports` (5, in `ToolbarPlugin.tsx` and `tailwind.config.ts`).
 
 ## Events
-- `/[locale]/events/[slug]` doesn't check `published`, so a draft is public to
-  anyone who knows its URL (the API hides drafts; the page doesn't).
 - `@tailwindcss/typography` is installed but not loaded (no `@plugin` in
   globals.css), so `prose` classes do nothing.
 

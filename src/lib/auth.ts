@@ -3,18 +3,8 @@ import EmailProvider from "next-auth/providers/email";
 import { getAdminRole, listAdmins } from '@/lib/db';
 import { MongoClient } from 'mongodb';
 import { MongoDBAdapter } from '@next-auth/mongodb-adapter';
-import nodemailer from 'nodemailer';
+import { mailer, MAIL_FROM, BRAND_BN, BRAND_EN } from '@/lib/mailer';
 
-// Create email transporter
-const transporter = nodemailer.createTransport({
-    host: process.env.EMAIL_SERVER || 'smtp.gmail.com',
-    port: Number(process.env.EMAIL_PORT || 587),
-    secure: false,
-    auth: {
-        user: process.env.EMAIL_FROM || '',
-        pass: process.env.APP_PASSWORD || process.env.EMAIL_PASSWORD || '',
-    }
-});
 
 // Create MongoDB client promise
 const mongoClientPromise = (async () => {
@@ -66,13 +56,13 @@ export const authOptions: NextAuthOptions = {
                         <style>
                             body { font-family: Arial, sans-serif; background-color: #f5f5f5; margin: 0; padding: 0; }
                             .container { max-width: 600px; margin: 20px auto; background-color: white; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); overflow: hidden; }
-                            .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; }
+                            .header { background: linear-gradient(135deg, #1B4332 0%, #2D5A40 100%); color: white; padding: 30px; text-align: center; }
                             .header h1 { margin: 0; font-size: 28px; }
                             .content { padding: 40px 30px; }
                             .content p { color: #333; line-height: 1.6; margin: 15px 0; }
                             .button-container { text-align: center; margin: 30px 0; }
-                            .button { background-color: #667eea; color: white; text-decoration: none; padding: 12px 30px; border-radius: 5px; display: inline-block; font-weight: bold; }
-                            .button:hover { background-color: #5568d3; }
+                            .button { background-color: #1B4332; color: white; text-decoration: none; padding: 12px 30px; border-radius: 5px; display: inline-block; font-weight: bold; }
+                            .button:hover { background-color: #2D5A40; }
                             .footer { background-color: #f9f9f9; padding: 20px; text-align: center; color: #666; font-size: 12px; border-top: 1px solid #eee; }
                             .warning { background-color: #fff3cd; border-left: 4px solid #ffc107; padding: 10px 15px; margin: 20px 0; color: #856404; }
                         </style>
@@ -84,19 +74,19 @@ export const authOptions: NextAuthOptions = {
                             </div>
                             <div class="content">
                                 <p>Peace be upon you,</p>
-                                <p>You've requested to sign in to the <strong>Muslim Aid Admin Panel</strong>.</p>
+                                <p>You've requested to sign in to the <strong>${BRAND_EN} Admin Panel</strong>.</p>
                                 <p>Click the button below to authenticate and access your dashboard:</p>
                                 <div class="button-container">
                                     <a href="${signinUrl}" class="button">Sign In Now</a>
                                 </div>
-                                <p style="font-size: 14px; color: #666;">Or copy this link: <br><span style="word-break: break-all; color: #667eea;">${signinUrl}</span></p>
+                                <p style="font-size: 14px; color: #666;">Or copy this link: <br><span style="word-break: break-all; color: #1B4332;">${signinUrl}</span></p>
                                 <div class="warning">
                                     <strong>⚠️ Security Note:</strong> This link expires in 24 hours. If you didn't request this sign-in, please ignore this email.
                                 </div>
-                                <p>Best regards,<br><strong>Muslim Aid Admin Team</strong></p>
+                                <p>Best regards,<br><strong>${BRAND_EN} Admin Team</strong></p>
                             </div>
                             <div class="footer">
-                                <p>© 2025 Muslim Aid. All rights reserved.</p>
+                                <p>© ${new Date().getFullYear()} ${BRAND_EN}. All rights reserved.</p>
                                 <p>This is an automated message. Please do not reply to this email.</p>
                             </div>
                         </div>
@@ -105,10 +95,10 @@ export const authOptions: NextAuthOptions = {
                     `;
 
                     console.log('📧 Sending verification email to:', email);
-                    await transporter.sendMail({
-                        from: process.env.EMAIL_FROM,
+                    await mailer.sendMail({
+                        from: MAIL_FROM,
                         to: email,
-                        subject: '🔐 আপনার Muslim Aid Admin Panel সাইন-ইন লিঙ্ক',
+                        subject: `🔐 ${BRAND_BN} অ্যাডমিন প্যানেল সাইন-ইন লিঙ্ক`,
                         html: emailHtml,
                     });
                     console.log('✅ Email sent successfully to:', email);

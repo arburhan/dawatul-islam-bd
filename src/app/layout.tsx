@@ -25,7 +25,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    // suppressHydrationWarning: browser extensions (e.g. "Porda" adds
+    // class="porda-no-blur") and LocaleDocumentAttributes change <html>
+    // attributes before/after hydration. Only affects this tag's attributes.
+    <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen bg-gray-50">
         {children}
         <Analytics />

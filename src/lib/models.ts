@@ -82,10 +82,20 @@ export const EventSchema = new Schema({
     updatedAt: { type: Date, default: Date.now }
 });
 
+// Fixed-window request counters for public endpoints (see src/lib/rate-limit.ts).
+// MongoDB deletes each row once expiresAt passes (TTL index).
+export const RateLimitSchema = new Schema({
+    key: { type: String, required: true, unique: true },
+    count: { type: Number, default: 0 },
+    expiresAt: { type: Date, required: true }
+});
+RateLimitSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
 export const Admin = mongoose.models.Admin || mongoose.model('Admin', AdminSchema);
 export const Volunteer = mongoose.models.Volunteer || mongoose.model('Volunteer', VolunteerSchema);
 export const Donator = mongoose.models.Donator || mongoose.model('Donator', DonatorSchema);
 export const Note = mongoose.models.Note || mongoose.model('Note', NoteSchema);
 export const Call = mongoose.models.Call || mongoose.model('Call', CallSchema);
 export const AdminInvite = mongoose.models.AdminInvite || mongoose.model('AdminInvite', AdminInviteSchema);
+export const RateLimit = mongoose.models.RateLimit || mongoose.model('RateLimit', RateLimitSchema);
 export const Event = mongoose.models.Event || mongoose.model('Event', EventSchema);
