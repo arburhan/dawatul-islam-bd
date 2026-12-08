@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminEmail, requireAdmin } from '@/lib/admin-guard';
 import connectDB from '@/lib/mongoose';
 import { Event } from '@/lib/models';
+import { makeUniqueEventSlug } from '@/lib/event-slug';
 
 // GET /api/events/[id] - Fetch single event by ID or slug
 export async function GET(
@@ -66,30 +67,30 @@ export async function PUT(
         const body = await req.json();
         const { title, slug, content, excerpt, eventDate, location, image, published } = body;
 
-        // Validate required fields
-        if (!title || !slug || !content) {
+        // Validate required fields (slug is optional: generated from title)
+        if (!title || !content) {
             return NextResponse.json(
-                { success: false, error: 'Title, slug, and content are required' },
+                { success: false, error: 'Title and content are required' },
                 { status: 400 }
             );
         }
 
-        // Check if new slug already exists (excluding current event)
-        if (slug) {
-            const existing = await Event.findOne({ slug, _id: { $ne: id } });
-            if (existing) {
-                return NextResponse.json(
-                    { success: false, error: 'Slug already exists' },
-                    { status: 400 }
-                );
-            }
+        const current = await Event.findById(id).select('slug').lean() as { slug?: string } | null;
+        if (!current) {
+            return NextResponse.json(
+                { success: false, error: 'Event not found' },
+                { status: 404 }
+            );
         }
 
-        const event = await Event.findByIdAndUpdate(
-            id,
-            {
+        // Always store a clean, unique ASCII slug
+        const finalSlug = await makeUniqueEventSlug(slug, title, id);
+
+        // Remember the previous slug so old links redirect to the new one
+        const update: Record<string, unknown> = {
+            $set: {
                 title,
-                slug,
+                slug: finalSlug,
                 content,
                 excerpt,
                 eventDate,
@@ -98,8 +99,16 @@ export async function PUT(
                 published,
                 updatedAt: new Date()
             },
-            { new: true }
-        );
+        };
+        if (current.slug && current.slug !== finalSlug) {
+            update.$addToSet = { oldSlugs: current.slug };
+        }
+
+        let event = await Event.findByIdAndUpdate(id, update, { new: true });
+        // A slug that is current again should not also sit in oldSlugs
+        if (event && current.slug !== finalSlug) {
+            event = await Event.findByIdAndUpdate(id, { $pull: { oldSlugs: finalSlug } }, { new: true });
+        }
 
         if (!event) {
             return NextResponse.json(

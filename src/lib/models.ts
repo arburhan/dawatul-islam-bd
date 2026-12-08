@@ -56,6 +56,8 @@ export const CallSchema = new Schema({
 export const EventSchema = new Schema({
     title: { type: String, required: true },
     slug: { type: String, required: true, unique: true },
+    // Previous slugs (e.g. old Bangla ones); detail page redirects them to `slug`
+    oldSlugs: { type: [String], default: [], index: true },
     content: { type: String, required: true }, // Lexical editor JSON state
     excerpt: String,
     eventDate: Date,

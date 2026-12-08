@@ -1,13 +1,14 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { Calendar, MapPin, ArrowLeft, Clock } from 'lucide-react';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import LexicalRenderer from '@/components/LexicalRenderer';
 
 import connectDB from '@/lib/mongoose';
 import { Event } from '@/lib/models';
 
 interface EventType {
+    movedTo?: string;
     _id: string;
     title: string;
     slug: string;
@@ -28,7 +29,12 @@ async function getEvent(slug: string): Promise<EventType | null> {
 
         const event = await Event.findOne({ slug: decodedSlug }).lean() as any;
 
-        if (!event) return null;
+        if (!event) {
+            // Old (e.g. Bangla) slug? Send visitors to the current URL.
+            const moved = await Event.findOne({ oldSlugs: decodedSlug }).select('slug').lean() as any;
+            if (moved?.slug) return { movedTo: moved.slug } as unknown as EventType;
+            return null;
+        }
 
         return {
             ...event,
@@ -43,11 +49,11 @@ async function getEvent(slug: string): Promise<EventType | null> {
     }
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+export async function generateMetadata({ params }: { params: Promise<{ locale: string; slug: string }> }): Promise<Metadata> {
     const resolvedParams = await params;
     const event = await getEvent(resolvedParams.slug);
 
-    if (!event) {
+    if (!event || event.movedTo) {
         return {
             title: 'ইভেন্ট পাওয়া যায়নি',
         };
@@ -64,7 +70,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
         openGraph: {
             title: event.title,
             description,
-            url: `${baseUrl}/events/${event.slug}`,
+            url: `${baseUrl}/${resolvedParams.locale}/events/${event.slug}`,
             siteName: 'দাওয়াতুল ইসলাম বাংলাদেশ',
             images: event.image ? [
                 {
@@ -94,6 +100,9 @@ export default async function EventDetailPage({ params }: { params: Promise<{ lo
     if (!event) {
         notFound();
     }
+    if (event.movedTo) {
+        permanentRedirect(`/${locale}/events/${event.movedTo}`);
+    }
 
     const isUpcoming = event.eventDate && new Date(event.eventDate) >= new Date();
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
@@ -115,103 +124,85 @@ export default async function EventDetailPage({ params }: { params: Promise<{ lo
             name: 'দাওয়াতুল ইসলাম বাংলাদেশ',
             url: baseUrl,
         },
-        eventStatus: isUpcoming ? 'https://schema.org/EventScheduled' : 'https://schema.org/EventCancelled',
+        eventStatus: 'https://schema.org/EventScheduled',
     };
 
+    const dateLocale = locale === 'en' ? 'en-US' : 'bn-BD';
+    const t = (en: string, bn: string) => (locale === 'en' ? en : bn);
+
     return (
-        <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-green-50">
+        <article className="bg-gray-50">
             {/* JSON-LD for SEO */}
             <script
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
             />
-            {/* Hero Section with Image */}
-            {event.image && (
-                <div className="relative h-[400px] bg-gradient-to-br from-blue-600 to-green-600">
-                    <img
-                        src={event.image}
-                        alt={event.title}
-                        className="w-full h-full object-cover opacity-90"
-                        loading="lazy"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
 
-                    {isUpcoming && (
-                        <div className="absolute top-8 right-8 bg-blue-600 text-white px-4 py-2 rounded-full text-sm font-semibold shadow-lg">
-                            আসন্ন প্রোগ্রাম
-                        </div>
-                    )}
-                </div>
-            )}
+            {/* Title band */}
+            <header className="bg-gradient-to-br from-green-50 via-white to-blue-50 border-b border-gray-200">
+                <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-8 pb-10 lg:pt-10 lg:pb-12">
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+                        <Link
+                            href={`/${locale}/events`}
+                            className="inline-flex items-center gap-2 text-sm text-green-700 hover:text-green-800 font-medium group"
+                        >
+                            <ArrowLeft size={18} className="group-hover:-translate-x-1 transition" />
+                            {t('All events', 'সকল ইভেন্ট')}
+                        </Link>
+                        {isUpcoming && (
+                            <span className="bg-green-600 text-white px-3 py-1 rounded-full text-xs font-semibold">
+                                {t('Upcoming', 'আসন্ন প্রোগ্রাম')}
+                            </span>
+                        )}
+                    </div>
 
-            {/* Content */}
-            <div className="max-w-4xl mx-auto px-6 py-12">
-                {/* Back Button */}
-                <Link
-                    href={`/${locale}/events`}
-                    className="inline-flex items-center gap-2 text-blue-600 hover:text-blue-700 font-medium mb-8 group"
-                >
-                    <ArrowLeft size={20} className="group-hover:-translate-x-1 transition" />
-                    সকল ইভেন্ট
-                </Link>
+                    <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-gray-900 leading-tight mb-6">
+                        {event.title}
+                    </h1>
 
-                {/* Title */}
-                <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-6 leading-tight">
-                    {event.title}
-                </h1>
-
-                {/* Meta Information */}
-                <div className="flex flex-wrap gap-6 mb-8 pb-8 border-b border-gray-200">
-                    {event.eventDate && (
-                        <div className="flex items-center gap-3">
-                            <div className="p-3 bg-blue-100 rounded-lg">
-                                <Calendar size={24} className="text-blue-600" />
+                    <div className="flex flex-wrap gap-3">
+                        {event.eventDate && (
+                            <div className="inline-flex items-center gap-2 bg-white border border-gray-200 rounded-full px-4 py-2 text-sm text-gray-700">
+                                <Calendar size={16} className="text-green-700" />
+                                {new Date(event.eventDate).toLocaleDateString(dateLocale, {
+                                    day: 'numeric',
+                                    month: 'long',
+                                    year: 'numeric'
+                                })}
                             </div>
-                            <div>
-                                <div className="text-sm text-gray-500">তারিখ</div>
-                                <div className="font-semibold text-gray-800">
-                                    {new Date(event.eventDate).toLocaleDateString(locale === 'en' ? 'en-US' : 'bn-BD', {
-                                        day: 'numeric',
-                                        month: 'long',
-                                        year: 'numeric'
-                                    })}
-                                </div>
+                        )}
+                        {event.location && (
+                            <div className="inline-flex items-center gap-2 bg-white border border-gray-200 rounded-full px-4 py-2 text-sm text-gray-700">
+                                <MapPin size={16} className="text-green-700" />
+                                {event.location}
                             </div>
-                        </div>
-                    )}
-
-                    {event.location && (
-                        <div className="flex items-center gap-3">
-                            <div className="p-3 bg-green-100 rounded-lg">
-                                <MapPin size={24} className="text-green-600" />
-                            </div>
-                            <div>
-                                <div className="text-sm text-gray-500">স্থান</div>
-                                <div className="font-semibold text-gray-800">{event.location}</div>
-                            </div>
-                        </div>
-                    )}
-
-                    <div className="flex items-center gap-3">
-                        <div className="p-3 bg-purple-100 rounded-lg">
-                            <Clock size={24} className="text-purple-600" />
-                        </div>
-                        <div>
-                            <div className="text-sm text-gray-500">প্রকাশিত</div>
-                            <div className="font-semibold text-gray-800">
-                                {new Date(event.createdAt).toLocaleDateString(locale === 'en' ? 'en-US' : 'bn-BD')}
-                            </div>
+                        )}
+                        <div className="inline-flex items-center gap-2 bg-white border border-gray-200 rounded-full px-4 py-2 text-sm text-gray-500">
+                            <Clock size={16} />
+                            {t('Published', 'প্রকাশিত')}: {new Date(event.createdAt).toLocaleDateString(dateLocale)}
                         </div>
                     </div>
                 </div>
+            </header>
+
+            <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 lg:py-12">
+                {/* Cover image: full picture, not cropped */}
+                {event.image && (
+                    <figure className="mb-10 overflow-hidden rounded-2xl bg-gray-100 shadow-sm ring-1 ring-gray-200">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- images are stored as data URLs */}
+                        <img
+                            src={event.image}
+                            alt={event.title}
+                            className="w-full h-auto max-h-[560px] object-contain mx-auto"
+                        />
+                    </figure>
+                )}
 
                 {/* Excerpt */}
                 {event.excerpt && (
-                    <div className="bg-blue-50 border-l-4 border-blue-600 p-6 rounded-r-lg mb-8">
-                        <p className="text-lg text-gray-700 leading-relaxed">
-                            {event.excerpt}
-                        </p>
-                    </div>
+                    <p className="text-lg md:text-xl text-gray-700 leading-relaxed border-l-4 border-green-600 pl-5 mb-10">
+                        {event.excerpt}
+                    </p>
                 )}
 
                 {/* Content */}
@@ -220,21 +211,21 @@ export default async function EventDetailPage({ params }: { params: Promise<{ lo
                 </div>
 
                 {/* Bottom CTA */}
-                <div className="bg-gradient-to-r from-blue-600 to-green-600 rounded-2xl p-8 text-white text-center">
-                    <h3 className="text-2xl font-bold mb-3">
-                        আরও ইভেন্ট দেখুন
+                <div className="bg-gradient-to-r from-green-700 to-emerald-600 rounded-2xl p-6 lg:p-8 text-white text-center">
+                    <h3 className="text-2xl font-bold mb-3 leading-snug">
+                        {t('See more events', 'আরও ইভেন্ট দেখুন')}
                     </h3>
-                    <p className="text-blue-100 mb-6">
-                        দাওয়াতুল ইসলাম বাংলাদেশ এর অন্যান্য কার্যক্রম সম্পর্কে জানুন
+                    <p className="text-green-50 mb-6">
+                        {t('Learn about other activities of Dawatul Islam Bangladesh', 'দাওয়াতুল ইসলাম বাংলাদেশ এর অন্যান্য কার্যক্রম সম্পর্কে জানুন')}
                     </p>
                     <Link
                         href={`/${locale}/events`}
-                        className="inline-block bg-white text-blue-600 px-8 py-3 rounded-lg font-semibold hover:bg-blue-50 transition"
+                        className="inline-block bg-white text-green-700 px-8 py-3 rounded-lg font-semibold hover:bg-green-50 transition"
                     >
-                        সকল ইভেন্ট দেখুন
+                        {t('View all events', 'সকল ইভেন্ট দেখুন')}
                     </Link>
                 </div>
             </div>
-        </div>
+        </article>
     );
 }

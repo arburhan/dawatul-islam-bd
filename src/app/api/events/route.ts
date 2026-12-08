@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminEmail, requireAdmin } from '@/lib/admin-guard';
 import connectDB from '@/lib/mongoose';
 import { Event } from '@/lib/models';
+import { makeUniqueEventSlug } from '@/lib/event-slug';
 
 // GET /api/events - Fetch all events with pagination
 export async function GET(req: NextRequest) {
@@ -60,26 +61,20 @@ export async function POST(req: NextRequest) {
         const body = await req.json();
         const { title, slug, content, excerpt, eventDate, location, image, published } = body;
 
-        // Validate required fields
-        if (!title || !slug || !content) {
+        // Validate required fields (slug is optional: generated from title)
+        if (!title || !content) {
             return NextResponse.json(
-                { success: false, error: 'Title, slug, and content are required' },
+                { success: false, error: 'Title and content are required' },
                 { status: 400 }
             );
         }
 
-        // Check if slug already exists
-        const existing = await Event.findOne({ slug });
-        if (existing) {
-            return NextResponse.json(
-                { success: false, error: 'Slug already exists' },
-                { status: 400 }
-            );
-        }
+        // Always store a clean, unique ASCII slug
+        const finalSlug = await makeUniqueEventSlug(slug, title);
 
         const event = await Event.create({
             title,
-            slug,
+            slug: finalSlug,
             content,
             excerpt,
             eventDate,

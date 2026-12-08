@@ -20,6 +20,12 @@ Remove an item when it is fixed.
   `react-hooks/set-state-in-effect` (7) and `react-hooks/immutability` (3),
   `no-require-imports` (5, in `ToolbarPlugin.tsx` and `tailwind.config.ts`).
 
+## Events
+- `/[locale]/events/[slug]` doesn't check `published`, so a draft is public to
+  anyone who knows its URL (the API hides drafts; the page doesn't).
+- `@tailwindcss/typography` is installed but not loaded (no `@plugin` in
+  globals.css), so `prose` classes do nothing.
+
 ## Broken / odd links
 - Header "আরও দেখুন" dropdown links to `/admin/contact` (doesn't exist; public
   page is `/${locale}/contact`).

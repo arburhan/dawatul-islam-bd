@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { X, Save, Eye, Upload, Image as ImageIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
 import dynamic from 'next/dynamic';
+import { slugify, isAsciiSlug } from '@/lib/slug';
 
 // Dynamically import Lexical editor to avoid SSR issues
 const LexicalEditor = dynamic(() => import('@/components/LexicalEditor'), { ssr: false });
@@ -27,18 +28,29 @@ export default function EventForm({ event, onClose }: EventFormProps) {
     const [saving, setSaving] = useState(false);
     const [imageLoading, setImageLoading] = useState(false);
 
-    // Auto-generate slug from title
-    useEffect(() => {
-        if (!event && title) {
-            const autoSlug = title
-                .toLowerCase()
-                .replace(/[^\u0980-\u09FFa-z0-9\s-]/g, '')
-                .replace(/\s+/g, '-')
-                .replace(/-+/g, '-')
-                .trim();
-            setSlug(autoSlug);
-        }
-    }, [title, event]);
+    // New events: slug follows the title until the admin edits it by hand
+    const [slugTouched, setSlugTouched] = useState(Boolean(event?.slug));
+    const hasOldBanglaSlug = Boolean(event?.slug) && !isAsciiSlug(event.slug);
+
+    const handleTitleChange = (value: string) => {
+        setTitle(value);
+        if (!slugTouched) setSlug(slugify(value));
+    };
+
+    const handleSlugChange = (value: string) => {
+        setSlugTouched(true);
+        // Allow typing freely; only a-z, 0-9 and "-" survive
+        setSlug(
+            /[\u0980-\u09FF]/.test(value)
+                ? slugify(value)
+                : value.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-{2,}/g, '-')
+        );
+    };
+
+    const regenerateSlug = () => {
+        setSlug(slugify(title));
+        setSlugTouched(false);
+    };
 
     const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -72,8 +84,8 @@ export default function EventForm({ event, onClose }: EventFormProps) {
     };
 
     const handleSave = async (shouldPublish: boolean) => {
-        if (!title || !slug || !content) {
-            toast.error('শিরোনাম, স্লাগ এবং কন্টেন্ট আবশ্যক');
+        if (!title || !content) {
+            toast.error('শিরোনাম এবং কন্টেন্ট আবশ্যক');
             return;
         }
 
@@ -82,7 +94,7 @@ export default function EventForm({ event, onClose }: EventFormProps) {
         try {
             const payload = {
                 title,
-                slug,
+                slug: slugify(slug) || slugify(title),
                 content,
                 excerpt,
                 eventDate: eventDate || null,
@@ -144,7 +156,7 @@ export default function EventForm({ event, onClose }: EventFormProps) {
                     <input
                         type="text"
                         value={title}
-                        onChange={(e) => setTitle(e.target.value)}
+                        onChange={(e) => handleTitleChange(e.target.value)}
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                         placeholder="ইভেন্টের শিরোনাম লিখুন"
                     />
@@ -152,18 +164,36 @@ export default function EventForm({ event, onClose }: EventFormProps) {
 
                 {/* Slug */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                        স্লাগ (URL) *
-                    </label>
+                    <div className="flex items-center justify-between mb-2">
+                        <label className="block text-sm font-medium text-gray-700">
+                            স্লাগ (URL, ইংরেজিতে)
+                        </label>
+                        <button
+                            type="button"
+                            onClick={regenerateSlug}
+                            disabled={!title}
+                            className="text-xs font-medium text-blue-600 hover:text-blue-700 disabled:text-gray-400"
+                        >
+                            শিরোনাম থেকে তৈরি করুন
+                        </button>
+                    </div>
+                    {hasOldBanglaSlug && (
+                        <div className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                            এই ইভেন্টের পুরোনো স্লাগ বাংলায় (<span className="font-mono">{event.slug}</span>), লিংকে যা % চিহ্ন হয়ে দেখায়।
+                            সেভ করলে নিচের ইংরেজি স্লাগে বদলে যাবে; পুরোনো লিংক নতুনটায় রিডাইরেক্ট হবে।
+                        </div>
+                    )}
                     <input
                         type="text"
                         value={slug}
-                        onChange={(e) => setSlug(e.target.value)}
+                        onChange={(e) => handleSlugChange(e.target.value)}
+                        onBlur={() => setSlug(slugify(slug))}
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
-                        placeholder="event-slug"
+                        placeholder="annual-meetup-2025"
                     />
-                    <p className="text-xs text-gray-500 mt-1">
-                        URL: /events/{slug || 'event-slug'}
+                    <p className="text-xs text-gray-500 mt-1 break-all">
+                        URL: /bn/events/{slugify(slug) || slugify(title) || 'event-slug'}
+                        <span className="ml-1 text-gray-400">(একই স্লাগ থাকলে শেষে -2, -3 যোগ হবে)</span>
                     </p>
                 </div>
 

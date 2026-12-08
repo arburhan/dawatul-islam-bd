@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Calendar, MapPin, Edit2, Trash2, Plus, Eye, EyeOff } from 'lucide-react';
+import { isAsciiSlug } from '@/lib/slug';
 import toast from 'react-hot-toast';
 import EventForm from './EventForm';
 import Pagination from '@/components/Pagination';
@@ -188,7 +189,12 @@ export default function EventsManager() {
                                 <tr key={event._id} className="hover:bg-gray-50">
                                     <td className="px-6 py-4">
                                         <div className="font-medium text-gray-900">{event.title}</div>
-                                        <div className="text-sm text-gray-500">/{event.slug}</div>
+                                        <div className="text-sm text-gray-500 font-mono break-all">/{event.slug}</div>
+                                        {!isAsciiSlug(event.slug) && (
+                                            <div className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
+                                                বাংলা স্লাগ — এডিট করে সেভ করুন
+                                            </div>
+                                        )}
                                     </td>
                                     <td className="px-6 py-4 text-sm text-gray-600">
                                         {event.eventDate ? (

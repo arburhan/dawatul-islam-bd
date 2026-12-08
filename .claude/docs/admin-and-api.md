@@ -53,8 +53,17 @@ Next route files may not export other values).
   "monthly"/"yearly"), amount, comment, submittedAt
 - **Note**: kind (`volunteer`|`donator`|`admin`), refId, note, author, createdAt
 - **Call**: kind, refId, phone, by, at
-- **Event**: title, slug (unique), content (Lexical JSON), excerpt, eventDate,
-  location, image, published, createdBy, createdAt, updatedAt
+- **Event**: title, slug (unique, ASCII), oldSlugs (previous slugs), content
+  (Lexical JSON), excerpt, eventDate, location, image, published, createdBy,
+  createdAt, updatedAt
+
+Event slugs: `src/lib/slug.ts` `slugify()` romanizes Bangla titles to ASCII
+(`আমলে অগ্রসর … ২০২৫` → `amle-ogrosor-…-2025`). POST/PUT always run the slug
+through `makeUniqueEventSlug()` (`src/lib/event-slug.ts`: slugify, fall back to
+title, add `-2`, `-3` if taken), so slug is optional in the request. PUT pushes
+the previous slug into `oldSlugs`; `/[locale]/events/[slug]` permanently
+redirects an old slug to the current one. Old Bangla-slug events get migrated
+by opening them in the admin form and saving (list shows an amber badge).
 
 DB helpers in `src/lib/db.ts`: addAdminRequest, listAdmins, approveAdmin,
 appendNote, logCall, submitVolunteerForm, appendDonationToSheet (writes Mongo),
